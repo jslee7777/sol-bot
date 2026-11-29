@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Grok Bot Terminal · Fully Autonomous V1.0</title>
+  <title>Gemini AI Solana Terminal · Major Rotation V2.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 검증된 공식 솔라나 Web3 번들 -->
   <script src="https://unpkg.com/@solana/web3.js@1.87.6/lib/index.iife.min.js"></script>
 
   <style>
@@ -16,21 +15,22 @@
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
   </style>
 </head>
-<body class="p-4 md:p-6 text-xs md:text-sm">
+<body class="p-3 md:p-6 text-xs md:text-sm">
 
   <div class="max-w-6xl mx-auto space-y-4">
     <!-- 1. 헤더 -->
     <div class="terminal-card p-4 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xl font-mono">🤖</div>
+        <div class="w-10 h-10 rounded-full bg-slate-800 border border-indigo-500/40 flex items-center justify-center text-xl">🧠</div>
         <div>
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-base text-white">Grok Bot Terminal</span>
-            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL/BEP · HEARTBEAT</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-base text-white">Gemini AI Solana Terminal</span>
+            <span class="bg-indigo-900/60 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">V2.0 · HTTP SCANNER + MAJOR ROTATION</span>
           </div>
           <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
             <span id="scanner-indicator" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
             <span id="scanner-status-text">ENGINE STANDBY</span>
+            <span id="last-scan-time" class="text-[11px] text-slate-500 ml-2">최근 스캔: -</span>
           </div>
         </div>
       </div>
@@ -43,154 +43,208 @@
         <div class="border-l border-slate-800 pl-4">
           <div class="text-[11px] text-slate-400">자동 매매 전적</div>
           <div class="font-mono text-xs text-slate-300">
-            <span id="win-count" class="text-emerald-400 font-bold">0</span> 익절 / 
+            <span id="win-count" class="text-emerald-400 font-bold">0</span> 익절 /
             <span id="loss-count" class="text-rose-400 font-bold">0</span> 손절
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 2. 지갑 및 설정 패널 (Jupiter Key & PublicNode 기본 내장) -->
-    <div class="terminal-card p-4 border-amber-500/20">
-      <div class="flex justify-between items-center mb-2">
-        <span class="font-bold text-amber-400 text-xs">🔐 전용 트레이딩 지갑 연동</span>
-        <span class="text-[10px] text-emerald-400">● Jupiter API Key & PublicNode RPC 등록 완료</span>
+    <!-- 2. 지갑 & API 키 연동 -->
+    <div class="terminal-card p-4 border-amber-500/20 space-y-3">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <span class="font-bold text-amber-400 text-xs">🔐 지갑 & API 연동 (개인키는 브라우저 메모리에만 유지)</span>
+        <span class="text-[10px] text-emerald-400">● PublicNode RPC & Jupiter V1 기본 내장</span>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
-          <input type="password" id="private-key-input" placeholder="Phantom 지갑 Base58 개인키" 
+          <label class="text-[10px] text-slate-400 block mb-1">Phantom Base58 개인키 (필수)</label>
+          <input type="password" id="private-key-input" placeholder="Phantom 지갑 비공개 키 입력"
                  class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
         </div>
         <div>
-          <input type="text" id="jup-api-key" value="jup_19072caa4a69bdac091b9031d4444671bd467f8a2ea66508b0aef20a8e4aedc5" 
-                 class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-400 focus:outline-none focus:border-amber-400 font-mono text-ellipsis" title="Jupiter API Key">
+          <label class="text-[10px] text-indigo-300 block mb-1">Gemini API Key (AI 판단 엔진용 · aistudio.google.com)</label>
+          <input type="password" id="gemini-api-key" placeholder="AIza... 키 입력 (미입력 시 내장 퀀트 규칙으로 동작)"
+                 class="w-full bg-black/40 border border-indigo-700/60 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-400 font-mono">
         </div>
         <div>
-          <input type="text" id="custom-rpc" value="https://solana-rpc.publicnode.com" 
-                 class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-400 focus:outline-none focus:border-amber-400 font-mono text-ellipsis" title="Solana RPC">
+          <label class="text-[10px] text-slate-400 block mb-1">Gemini 모델 선택 (오류 시 자동 폴백)</label>
+          <select id="gemini-model" class="w-full bg-black/40 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (최신 표준)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (초고속/저비용)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (대체 모델)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+        <div>
+          <label class="text-[10px] text-slate-500 block mb-1">Jupiter API Key</label>
+          <input type="text" id="jup-api-key" value="jup_19072caa4a69bdac091b9031d4444671bd467f8a2ea66508b0aef20a8e4aedc5"
+                 class="w-full bg-black/40 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-400 font-mono text-ellipsis">
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-[10px] text-slate-500 block mb-1">Solana HTTP RPC</label>
+          <input type="text" id="custom-rpc" value="https://solana-rpc.publicnode.com"
+                 class="w-full bg-black/40 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-400 font-mono text-ellipsis">
         </div>
         <div class="flex gap-2">
           <button type="button" onclick="initWallet()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-1.5 rounded text-xs transition active:scale-95">지갑 로드</button>
           <button type="button" onclick="refreshBalance()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded text-xs border border-slate-700">잔고</button>
         </div>
       </div>
-      <div id="wallet-address" class="text-[11px] text-slate-500 mt-2 font-mono truncate">지갑 미연결</div>
+      <div id="wallet-address" class="text-[11px] text-slate-500 font-mono truncate">지갑 미연결</div>
     </div>
 
-    <!-- 3. 6개 에이전트 관제 패널 -->
-    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
-      <div class="terminal-card p-3">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-slate-400 font-bold">1. SCANNER</span>
-          <span id="badge-scan" class="badge bg-slate-800 text-slate-400">IDLE</span>
-        </div>
-        <div class="text-xs font-semibold text-slate-200 truncate" id="scan-target">감시 대기</div>
-        <div class="text-[10px] text-slate-500 mt-1">Raydium 신규 풀 감시</div>
-      </div>
-
-      <div class="terminal-card p-3">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-slate-400 font-bold">2. RUG CHECK</span>
-          <span id="badge-rug" class="badge bg-slate-800 text-slate-400">IDLE</span>
-        </div>
-        <div class="text-xs font-semibold text-slate-200 truncate" id="rug-status">위험 점수 필터</div>
-        <div class="text-[10px] text-slate-500 mt-1">허니팟 & LP 잠금 검사</div>
-      </div>
-
-      <div class="terminal-card p-3">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-slate-400 font-bold">3. SIZER</span>
-          <span class="badge bg-purple-500/20 text-purple-300">LOCKED</span>
-        </div>
-        <div class="text-xs font-semibold text-slate-200" id="size-amount">0.02 SOL</div>
-        <div class="text-[10px] text-slate-500 mt-1">1회 고정 투입 한도</div>
-      </div>
-
-      <div class="terminal-card p-3">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-slate-400 font-bold">4. EXECUTOR</span>
-          <span id="badge-exec" class="badge bg-slate-800 text-slate-400">READY</span>
-        </div>
-        <div class="text-xs font-semibold text-slate-200" id="exec-status">대기 중</div>
-        <div class="text-[10px] text-slate-500 mt-1">Jupiter V1 Direct Engine</div>
-      </div>
-
-      <div class="terminal-card p-3 border-cyan-500/30">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-cyan-400 font-bold">5. TP/SL/BEP</span>
-          <span id="badge-track" class="badge bg-cyan-500/20 text-cyan-300">NO POS</span>
-        </div>
-        <div class="text-xs font-semibold text-cyan-400 font-mono truncate" id="current-pnl">+0.00%</div>
-        <div class="text-[10px] text-slate-500 mt-1">TP +30% / SL -10% / BEP</div>
-      </div>
-
-      <div class="terminal-card p-3">
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-slate-400 font-bold">6. LOGGER</span>
-          <span class="badge bg-blue-500/20 text-blue-300">AUTO</span>
-        </div>
-        <div class="text-xs font-semibold text-slate-200" id="log-count">0 Lines</div>
-        <div class="text-[10px] text-slate-500 mt-1">매매 사유 실시간 보관</div>
-      </div>
-    </div>
-
-    <!-- 4. 제어 콘솔 -->
+    <!-- 3. 매매 제어 콘솔 -->
     <div class="terminal-card p-4">
-      <div class="flex flex-wrap justify-between items-center gap-3">
-        <div class="flex items-center gap-4">
+      <div class="flex flex-wrap justify-between items-end gap-3">
+        <div class="flex flex-wrap items-end gap-3">
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">1회 진입금액 (SOL)</label>
-            <input type="number" id="trade-sol-amount" value="0.02" step="0.01" 
-                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 font-mono w-24">
+            <label class="text-[10px] text-slate-400 block mb-1">1회 진입 (SOL)</label>
+            <input type="number" id="trade-sol-amount" value="0.02" step="0.01" min="0.005"
+                   class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 font-mono w-20">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">동시 보유</label>
+            <select id="max-positions" class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+              <option value="1" selected>1개</option>
+              <option value="2">2개</option>
+              <option value="3">3개</option>
+            </select>
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">목표 익절 (%)</label>
-            <input type="number" id="target-tp" value="30" 
-                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-emerald-400 font-mono w-20">
+            <input type="number" id="target-tp" value="10" step="1"
+                   class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-emerald-400 font-mono w-16">
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">손절선 (%)</label>
-            <input type="number" id="target-sl" value="10" 
-                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-rose-400 font-mono w-20">
+            <input type="number" id="target-sl" value="5" step="1"
+                   class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-rose-400 font-mono w-16">
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">슬리피지 캡</label>
+            <label class="text-[10px] text-slate-400 block mb-1">AI 최소 확신도</label>
+            <input type="number" id="min-confidence" value="68" min="50" max="95"
+                   class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-indigo-300 font-mono w-16">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">스캔 주기</label>
+            <select id="scan-interval" class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+              <option value="30" selected>30초</option>
+              <option value="60">60초</option>
+              <option value="120">2분</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">슬리피지</label>
             <select id="slippage-select" class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
-              <option value="150">1.5%</option>
-              <option value="200" selected>2.0%</option>
-              <option value="300">3.0%</option>
+              <option value="100">1.0%</option>
+              <option value="150" selected>1.5%</option>
+              <option value="200">2.0%</option>
             </select>
           </div>
         </div>
 
-        <div class="flex gap-2">
-          <button id="toggle-bot-btn" type="button" onclick="toggleAutonomousBot()" 
-                  class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95">
-            ▶ 전자동 매매 시작
+        <div class="flex flex-wrap gap-2">
+          <button id="toggle-bot-btn" type="button" onclick="toggleAutonomousBot()"
+                  class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded text-xs transition active:scale-95">
+            ▶ AI 자율 매매 시작
           </button>
-          <button type="button" onclick="simulateSingleCycle()" 
-                  class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 px-3 rounded text-xs border border-slate-700">
-            테스트 1회 실행
+          <button type="button" onclick="runDryAiCheck()"
+                  class="bg-indigo-900/70 hover:bg-indigo-800 text-indigo-200 py-2 px-3 rounded text-xs border border-indigo-700">
+            AI 시장 분석만 테스트
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 5. 터미널 관제 로그 -->
+    <!-- 4. AI 최근 판단 & 보유 포지션 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- AI 판단 패널 -->
+      <div class="terminal-card p-4 border-indigo-500/30">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-bold text-indigo-300">🧠 GEMINI AI 실시간 매매 판단</span>
+          <span id="ai-mode-badge" class="badge bg-slate-800 text-slate-400">STANDBY</span>
+        </div>
+        <div class="flex items-center gap-3 mb-2">
+          <span id="ai-action" class="text-lg font-bold font-mono text-slate-300">-</span>
+          <span id="ai-target" class="text-sm font-mono text-cyan-400"></span>
+          <span id="ai-confidence" class="text-xs font-mono text-slate-400"></span>
+        </div>
+        <div id="ai-reason" class="text-xs text-slate-300 bg-black/40 border border-slate-800 rounded p-2.5 min-h-[56px] leading-relaxed">
+          [AI 시장 분석만 테스트] 또는 [▶ AI 자율 매매 시작]을 누르면 실시간 수급 데이터를 분석해 판단 근거를 표시합니다.
+        </div>
+      </div>
+
+      <!-- 보유 포지션 패널 -->
+      <div class="terminal-card p-4 border-cyan-500/30">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-bold text-cyan-400">📊 활성 포지션 (TP / SL / BEP 자동 추적)</span>
+          <span id="pos-count-badge" class="badge bg-cyan-500/20 text-cyan-300">0 / 1 POS</span>
+        </div>
+        <div id="positions-container" class="space-y-2 min-h-[76px]">
+          <div class="text-xs text-slate-500 bg-black/30 border border-slate-800/80 rounded p-3 text-center">
+            현재 보유 중인 포지션이 없습니다. (HTTP 스캐너 조건 충족 시 자동 진입)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 메이저 6대 솔라나 토큰 실시간 HTTP 스캐너 보드 -->
     <div class="terminal-card p-4">
       <div class="flex justify-between items-center mb-2">
-        <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
-        <span class="text-[10px] text-emerald-400 font-mono">Heartbeat Keep-Alive Active</span>
+        <span class="text-xs font-bold text-slate-200">📡 메이저 솔라나 6대 토큰 실시간 수급 스캐너 (DexScreener HTTP)</span>
+        <button type="button" onclick="refreshMarketTable()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700">시세 즉시 갱신</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left font-mono text-[11px] border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-1.5 px-2">토큰</th>
+              <th class="py-1.5 px-2">현재가 (USD)</th>
+              <th class="py-1.5 px-2">5분 변동</th>
+              <th class="py-1.5 px-2">1시간 변동</th>
+              <th class="py-1.5 px-2">5분 매수/매도</th>
+              <th class="py-1.5 px-2">1시간 거래량</th>
+              <th class="py-1.5 px-2">유동성</th>
+              <th class="py-1.5 px-2">상태</th>
+            </tr>
+          </thead>
+          <tbody id="market-tbody" class="divide-y divide-slate-800/60">
+            <tr><td colspan="8" class="py-4 text-center text-slate-500">시세 데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 6. 터미널 관제 로그 -->
+    <div class="terminal-card p-4">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f gemini_autonomous_bot.log</span>
+        <span id="log-count" class="text-[10px] text-slate-500 font-mono">0 Lines</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 TP: +30%, BEP 트레일링, 하트비트 세션 보호)</div>
-        <div class="text-slate-500">[SYSTEM] 비밀키를 입력하고 [지갑 로드]를 누르세요.</div>
+        <div class="text-slate-500">[SYSTEM] V2.0 로드 완료 (HTTP 자동 스캐너 + Gemini AI 엔진 + 메이저 6종 순환 매매)</div>
+        <div class="text-slate-500">[SYSTEM] 개인키와 Gemini API Key를 입력한 뒤 [지갑 로드]를 눌러 시작하세요.</div>
       </div>
     </div>
   </div>
 
   <script>
-    // 순수 Base58 디코더
+    // ===== 1. 검증된 메이저 솔라나 6대 토큰 목록 (방식 B) =====
+    const SOL_MINT = "So11111111111111111111111111111111111111112";
+    const MAJOR_TOKENS = [
+      { symbol: "BONK",  name: "Bonk",           mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
+      { symbol: "WIF",   name: "dogwifhat",      mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
+      { symbol: "JUP",   name: "Jupiter",        mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" },
+      { symbol: "RAY",   name: "Raydium",        mint: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R" },
+      { symbol: "PENGU", name: "Pudgy Penguins", mint: "2zMMhcVQEXDtdE4vsFS7S7D5oUodfJHE8vd1gnBouauv" },
+      { symbol: "PYTH",  name: "Pyth Network",   mint: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3" }
+    ];
+
+    // ===== 2. Base58 & Base64 유틸 =====
     const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
     const ALPHABET_MAP = {};
     for (let i = 0; i < ALPHABET.length; i++) ALPHABET_MAP[ALPHABET.charAt(i)] = i;
@@ -220,69 +274,27 @@
 
     function base64ToUint8Array(base64) {
       const binaryString = window.atob(base64);
-      const len = binaryString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
       return bytes;
     }
 
-    // Jupiter Swap V1 공식 API
-    async function fetchJupiterQuote(inputMint, outputMint, amount, slippageBps) {
-      const apiKey = document.getElementById('jup-api-key').value.trim();
-      const headers = {};
-      if (apiKey) headers['x-api-key'] = apiKey;
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-      const url = `https://api.jup.ag/swap/v1/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=${slippageBps}`;
-      const res = await fetch(url, { headers });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Quote 에러 (${res.status}): ${errText}`);
-      }
-      return await res.json();
-    }
-
-    async function buildJupiterSwap(quoteResponse, userPubkey) {
-      const apiKey = document.getElementById('jup-api-key').value.trim();
-      const headers = { 'Content-Type': 'application/json' };
-      if (apiKey) headers['x-api-key'] = apiKey;
-
-      const res = await fetch('https://api.jup.ag/swap/v1/swap', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          quoteResponse: quoteResponse,
-          userPublicKey: userPubkey,
-          wrapAndUnwrapSol: true,
-          dynamicComputeUnitLimit: true,
-          prioritizationFeeLamports: 50000
-        })
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Swap 빌드 에러 (${res.status}): ${errText}`);
-      }
-      return await res.json();
-    }
-
-    const SOL_MINT = "So11111111111111111111111111111111111111112";
-    const RAYDIUM_AMM_ADDR = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
-
+    // ===== 3. 전역 상태 =====
     let connection = null;
     let keypair = null;
+    let currentSolBalance = 0;
     let isRunning = false;
-    let isTradingLocked = false;
-    let activePosition = null;
-    let monitorTimer = null;
+    let isOrderBusy = false;
+    let scanTimeout = null;
+    let trackerTimeout = null;
+    let activePositions = []; // [{ id, symbol, mint, amountRaw, solCost, startTime, tp, sl, peakPnl, lastPnl, reason, selling }]
+    let cooldownMap = {};     // { mint: timestamp }
+    let latestMarketMap = {}; // { mint: metrics }
     let logLine = 0;
     let wins = 0;
     let losses = 0;
-
-    // 하트비트 및 웹소켓 세션 관리 변수
-    let poolSubscriptionId = null;
-    let heartbeatTimer = null;
 
     function addLog(msg, type = "INFO") {
       logLine++;
@@ -293,10 +305,11 @@
 
       let color = "text-slate-300";
       if (type === "SUCCESS") color = "text-emerald-400 font-semibold";
-      if (type === "ERROR") color = "text-rose-400 font-semibold";
-      if (type === "WARN") color = "text-amber-400";
-      if (type === "CHECK") color = "text-cyan-400";
-      if (type === "EXIT") color = "text-purple-400 font-semibold";
+      if (type === "ERROR")   color = "text-rose-400 font-semibold";
+      if (type === "WARN")    color = "text-amber-400";
+      if (type === "AI")      color = "text-indigo-300 font-semibold";
+      if (type === "CHECK")   color = "text-cyan-400";
+      if (type === "EXIT")    color = "text-purple-400 font-semibold";
 
       div.className = color;
       div.innerText = `[${time}] ${msg}`;
@@ -304,26 +317,19 @@
       terminal.scrollTop = terminal.scrollHeight;
     }
 
+    // ===== 4. 지갑 연동 & 잔고 조회 =====
     async function initWallet() {
-      const inputEl = document.getElementById('private-key-input');
-      const keyStr = inputEl.value.replace(/\s+/g, '');
+      const keyStr = document.getElementById('private-key-input').value.replace(/\s+/g, '');
       const customRpc = document.getElementById('custom-rpc').value.trim();
 
-      if (!keyStr) {
-        alert("비밀키를 입력하세요.");
-        return;
-      }
-
+      if (!keyStr) { alert("Phantom 지갑의 Base58 개인키를 입력하세요."); return; }
       const solana = window.solanaWeb3;
-      if (!solana || !solana.Keypair) {
-        alert("솔라나 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.");
-        return;
-      }
+      if (!solana || !solana.Keypair) { alert("솔라나 모듈 로딩 중입니다. 3초 후 다시 시도하세요."); return; }
 
       try {
         const decoded = decodeBase58(keyStr);
         if (decoded.length !== 64) {
-          throw new Error(`비밀키 바이트 길이 오류 (현재: ${decoded.length}바이트, 필요: 64바이트)`);
+          throw new Error(`비밀키 길이 오류 (현재: ${decoded.length}바이트, 필요: 64바이트)`);
         }
 
         connection = new solana.Connection(customRpc, "confirmed");
@@ -333,6 +339,7 @@
         document.getElementById('wallet-address').innerText = `연결 완료: ${pubkey}`;
         addLog(`지갑 연동 성공: ${pubkey.slice(0, 6)}...${pubkey.slice(-4)}`, "SUCCESS");
         await refreshBalance();
+        await refreshMarketTable();
       } catch (err) {
         alert(`지갑 로드 오류:\n${err.message}`);
         addLog(`지갑 로드 실패: ${err.message}`, "ERROR");
@@ -340,23 +347,325 @@
     }
 
     async function refreshBalance() {
-      if (!keypair || !connection) return;
+      if (!keypair || !connection) return 0;
       const solana = window.solanaWeb3;
       try {
         const lamports = await connection.getBalance(keypair.publicKey);
-        const sol = lamports / solana.LAMPORTS_PER_SOL;
-        document.getElementById('sol-balance').innerText = `${sol.toFixed(4)} SOL`;
-        addLog(`잔고 동기화 완료: ${sol.toFixed(4)} SOL`);
+        currentSolBalance = lamports / solana.LAMPORTS_PER_SOL;
+        document.getElementById('sol-balance').innerText = `${currentSolBalance.toFixed(4)} SOL`;
+        return currentSolBalance;
       } catch (err) {
         addLog(`잔고 조회 지연: ${err.message}`, "WARN");
+        return currentSolBalance;
       }
     }
 
-    function toggleAutonomousBot() {
-      if (!keypair) {
-        alert("먼저 지갑을 로드해 주세요.");
+    // 실제 지갑에 보유 중인 특정 SPL 토큰 원시 수량(raw integer string) 조회
+    async function getWalletTokenAmountRaw(mintStr) {
+      if (!keypair || !connection) return null;
+      const solana = window.solanaWeb3;
+      try {
+        const res = await connection.getParsedTokenAccountsByOwner(
+          keypair.publicKey,
+          { mint: new solana.PublicKey(mintStr) }
+        );
+        if (!res.value || res.value.length === 0) return "0";
+        let total = 0n;
+        for (const acc of res.value) {
+          const amt = acc.account?.data?.parsed?.info?.tokenAmount?.amount;
+          if (amt) total += BigInt(amt);
+        }
+        return total.toString();
+      } catch {
+        return null;
+      }
+    }
+
+    // HTTP 기반 온체인 트랜잭션 확정 검증 (웹소켓 불필요)
+    async function confirmTxViaHttp(signature, maxTries = 15) {
+      for (let i = 0; i < maxTries; i++) {
+        await sleep(2000);
+        try {
+          const statusRes = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+          const st = statusRes?.value?.[0];
+          if (st) {
+            if (st.err) return { confirmed: false, error: JSON.stringify(st.err) };
+            if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized') {
+              return { confirmed: true, error: null };
+            }
+          }
+        } catch (e) {}
+      }
+      return { confirmed: false, error: "트랜잭션 확정 시간 초과 (온체인 드롭 가능성)" };
+    }
+
+    // ===== 5. Jupiter Swap V1 API =====
+    async function fetchJupiterQuote(inputMint, outputMint, amount, slippageBps) {
+      const apiKey = document.getElementById('jup-api-key').value.trim();
+      const headers = apiKey ? { 'x-api-key': apiKey } : {};
+      const url = `https://api.jup.ag/swap/v1/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=${slippageBps}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Quote 오류 (${res.status}): ${errText.slice(0, 120)}`);
+      }
+      return await res.json();
+    }
+
+    async function buildJupiterSwap(quoteResponse, userPubkey, priorityFee = 50000) {
+      const apiKey = document.getElementById('jup-api-key').value.trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['x-api-key'] = apiKey;
+
+      const res = await fetch('https://api.jup.ag/swap/v1/swap', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          quoteResponse,
+          userPublicKey: userPubkey,
+          wrapAndUnwrapSol: true,
+          dynamicComputeUnitLimit: true,
+          prioritizationFeeLamports: priorityFee
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Swap 빌드 오류 (${res.status}): ${errText.slice(0, 120)}`);
+      }
+      return await res.json();
+    }
+
+    // ===== 6. DexScreener HTTP 스캐너 =====
+    async function fetchMajorMarketSnapshot() {
+      const mintsStr = MAJOR_TOKENS.map(t => t.mint).join(',');
+      const url = `https://api.dexscreener.com/tokens/v1/solana/${mintsStr}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`DexScreener HTTP 오류 (${res.status})`);
+      const raw = await res.json();
+      const pairs = Array.isArray(raw) ? raw : (raw.pairs || []);
+
+      // 각 메이저 토큰별로 유동성이 가장 큰 대표 Solana 페어 선택
+      const bestByMint = {};
+      for (const p of pairs) {
+        if (p.chainId !== 'solana' || !p.baseToken?.address) continue;
+        const m = p.baseToken.address;
+        const liq = Number(p.liquidity?.usd || 0);
+        if (!bestByMint[m] || liq > Number(bestByMint[m].liquidity?.usd || 0)) {
+          bestByMint[m] = p;
+        }
+      }
+
+      const snapshot = [];
+      for (const tok of MAJOR_TOKENS) {
+        const p = bestByMint[tok.mint];
+        if (!p) continue;
+        const m5Buys = Number(p.txns?.m5?.buys || 0);
+        const m5Sells = Number(p.txns?.m5?.sells || 0);
+        const h1Buys = Number(p.txns?.h1?.buys || 0);
+        const h1Sells = Number(p.txns?.h1?.sells || 0);
+
+        const item = {
+          symbol: tok.symbol,
+          mint: tok.mint,
+          priceUsd: Number(p.priceUsd || 0),
+          changeM5: Number(p.priceChange?.m5 || 0),
+          changeH1: Number(p.priceChange?.h1 || 0),
+          changeH6: Number(p.priceChange?.h6 || 0),
+          changeH24: Number(p.priceChange?.h24 || 0),
+          m5Buys,
+          m5Sells,
+          m5BuyRatio: (m5Buys + m5Sells) > 0 ? Number(((m5Buys / (m5Buys + m5Sells)) * 100).toFixed(1)) : 50,
+          h1BuyRatio: (h1Buys + h1Sells) > 0 ? Number(((h1Buys / (h1Buys + h1Sells)) * 100).toFixed(1)) : 50,
+          volM5: Number(p.volume?.m5 || 0),
+          volH1: Number(p.volume?.h1 || 0),
+          liquidityUsd: Number(p.liquidity?.usd || 0)
+        };
+        latestMarketMap[tok.mint] = item;
+        snapshot.push(item);
+      }
+
+      document.getElementById('last-scan-time').innerText = `최근 스캔: ${new Date().toTimeString().split(' ')[0]}`;
+      renderMarketTable(snapshot);
+      return snapshot;
+    }
+
+    function fmtUsd(num) {
+      if (num >= 1e6) return `$${(num / 1e6).toFixed(2)}M`;
+      if (num >= 1e3) return `$${(num / 1e3).toFixed(1)}K`;
+      return `$${num.toFixed(0)}`;
+    }
+
+    function fmtPrice(p) {
+      if (p < 0.001) return `$${p.toFixed(7)}`;
+      if (p < 1) return `$${p.toFixed(4)}`;
+      return `$${p.toFixed(3)}`;
+    }
+
+    function renderMarketTable(snapshot) {
+      const tbody = document.getElementById('market-tbody');
+      if (!snapshot || snapshot.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-3 text-center text-slate-500">데이터 없음</td></tr>`;
         return;
       }
+
+      const now = Date.now();
+      tbody.innerHTML = snapshot.map(s => {
+        const isHeld = activePositions.some(p => p.mint === s.mint);
+        const cdRemain = cooldownMap[s.mint] ? Math.ceil((cooldownMap[s.mint] - now) / 1000) : 0;
+        let statusHtml = `<span class="badge bg-slate-800 text-slate-300">감시중</span>`;
+        if (isHeld) statusHtml = `<span class="badge bg-cyan-500/20 text-cyan-300">보유중</span>`;
+        else if (cdRemain > 0) statusHtml = `<span class="badge bg-amber-500/20 text-amber-300">쿨다운 ${cdRemain}s</span>`;
+
+        const m5Cls = s.changeM5 >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const h1Cls = s.changeH1 >= 0 ? 'text-emerald-400' : 'text-rose-400';
+
+        return `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2 px-2 font-bold text-white">${s.symbol}</td>
+            <td class="py-2 px-2 text-slate-200">${fmtPrice(s.priceUsd)}</td>
+            <td class="py-2 px-2 ${m5Cls}">${s.changeM5 >= 0 ? '+' : ''}${s.changeM5.toFixed(2)}%</td>
+            <td class="py-2 px-2 ${h1Cls}">${s.changeH1 >= 0 ? '+' : ''}${s.changeH1.toFixed(2)}%</td>
+            <td class="py-2 px-2 text-slate-300">${s.m5Buys}/${s.m5Sells} <span class="text-slate-500">(${s.m5BuyRatio}%)</span></td>
+            <td class="py-2 px-2 text-slate-300">${fmtUsd(s.volH1)}</td>
+            <td class="py-2 px-2 text-slate-400">${fmtUsd(s.liquidityUsd)}</td>
+            <td class="py-2 px-2">${statusHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function refreshMarketTable() {
+      try {
+        await fetchMajorMarketSnapshot();
+      } catch (err) {
+        addLog(`시세 스캔 오류: ${err.message}`, "WARN");
+      }
+    }
+
+    // ===== 7. Gemini AI 매매 판단 엔진 (자동 모델 폴백 + 퀀트 백업) =====
+    async function askGeminiDecision(candidates) {
+      const apiKey = document.getElementById('gemini-api-key').value.trim();
+      const selectedModel = document.getElementById('gemini-model').value;
+      const defaultTp = parseFloat(document.getElementById('target-tp').value) || 10;
+      const defaultSl = parseFloat(document.getElementById('target-sl').value) || 5;
+
+      // Gemini API Key가 없을 때의 내장 퀀트 백업 판단
+      if (!apiKey) {
+        document.getElementById('ai-mode-badge').innerText = "QUANT FALLBACK";
+        document.getElementById('ai-mode-badge').className = "badge bg-amber-500/20 text-amber-300";
+
+        const ranked = [...candidates]
+          .filter(c => c.changeM5 >= 0.4 && c.changeM5 <= 6.0 && c.m5BuyRatio >= 56 && c.changeH1 > -4.0)
+          .sort((a, b) => (b.changeM5 * b.m5BuyRatio) - (a.changeM5 * a.m5BuyRatio));
+
+        if (ranked.length > 0) {
+          const top = ranked[0];
+          return {
+            action: "BUY",
+            symbol: top.symbol,
+            confidence: 72,
+            tp_percent: defaultTp,
+            sl_percent: defaultSl,
+            reason: `[퀀트 규칙] ${top.symbol} 5분 +${top.changeM5.toFixed(2)}%, 매수 우위 ${top.m5BuyRatio}% 포착 (Gemini 키 입력 시 AI 심층 판단 활성화)`
+          };
+        }
+        return {
+          action: "HOLD",
+          symbol: null,
+          confidence: 0,
+          tp_percent: defaultTp,
+          sl_percent: defaultSl,
+          reason: "[퀀트 규칙] 단기 매수세(5분 +0.4% 이상 & 매수비율 56% 이상) 충족 종목 없음. 관망."
+        };
+      }
+
+      // Gemini API 호출 (선택 모델 실패 시 대체 모델 자동 시도)
+      const fallbackModels = [selectedModel, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+        .filter((v, i, arr) => arr.indexOf(v) === i);
+
+      const compactMarket = candidates.map(c => ({
+        symbol: c.symbol,
+        change_5m_pct: c.changeM5,
+        change_1h_pct: c.changeH1,
+        change_6h_pct: c.changeH6,
+        buys_5m: c.m5Buys,
+        sells_5m: c.m5Sells,
+        buy_ratio_5m_pct: c.m5BuyRatio,
+        buy_ratio_1h_pct: c.h1BuyRatio,
+        vol_1h_usd: Math.round(c.volH1),
+        liq_usd: Math.round(c.liquidityUsd)
+      }));
+
+      const prompt = `당신은 솔라나 메이저 토큰 단기 모멘텀 트레이딩 심사관입니다.
+아래 실시간 DexScreener 수급 데이터를 분석하여 지금 즉시 진입할 가장 유리한 종목 1개를 고르거나, 진입 매력이 떨어지면 관망(HOLD)하세요.
+
+[판단 원칙]
+1. 5분 상승률(change_5m_pct)이 양수이면서 과열(+8% 이상 급등 직후 추격매수 금지)되지 않고, 5분 매수 비율(buy_ratio_5m_pct)이 55% 이상으로 수급이 붙는 종목을 선호합니다.
+2. 1시간 추세(change_1h_pct)가 급락 중(-5% 이하)이면 역추세 진입을 피하고 HOLD하세요.
+3. 모든 종목이 횡보하거나 매도 우위라면 무리하게 사지 말고 반드시 HOLD를 반환하세요.
+4. 목표 익절(tp_percent)은 5~${defaultTp} 사이, 손절선(sl_percent)은 3~${defaultSl} 사이로 제안하세요.
+
+[후보 종목 실시간 데이터]
+${JSON.stringify(compactMarket)}
+
+반드시 아래 JSON 형식으로만 답하세요:
+{"action":"BUY 또는 HOLD","symbol":"종목심볼 또는 null","confidence":0에서100정수,"tp_percent":숫자,"sl_percent":숫자,"reason":"한국어 1~2문장 근거"}`;
+
+      let lastErr = null;
+      for (const model of fallbackModels) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: "application/json"
+              }
+            })
+          });
+
+          if (!res.ok) {
+            const errTxt = await res.text();
+            lastErr = `${model} (${res.status}): ${errTxt.slice(0, 100)}`;
+            continue;
+          }
+
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const cleaned = text.replace(/```json|```/g, '').trim();
+          const parsed = JSON.parse(cleaned);
+
+          document.getElementById('ai-mode-badge').innerText = model.toUpperCase();
+          document.getElementById('ai-mode-badge').className = "badge bg-indigo-500/20 text-indigo-300";
+          return parsed;
+        } catch (err) {
+          lastErr = `${model}: ${err.message}`;
+        }
+      }
+
+      throw new Error(`Gemini API 호출 실패 (${lastErr})`);
+    }
+
+    function renderAiDecision(decision) {
+      const actionEl = document.getElementById('ai-action');
+      const targetEl = document.getElementById('ai-target');
+      const confEl = document.getElementById('ai-confidence');
+      const reasonEl = document.getElementById('ai-reason');
+
+      const act = (decision.action || "HOLD").toUpperCase();
+      actionEl.innerText = act;
+      actionEl.className = `text-lg font-bold font-mono ${act === 'BUY' ? 'text-emerald-400' : 'text-amber-400'}`;
+      targetEl.innerText = decision.symbol ? `→ ${decision.symbol}` : "";
+      confEl.innerText = decision.confidence !== undefined ? `(확신도 ${decision.confidence}%)` : "";
+      reasonEl.innerText = decision.reason || "-";
+    }
+
+    // ===== 8. 자율 매매 제어 & HTTP 스캔 루프 =====
+    function toggleAutonomousBot() {
+      if (!keypair) { alert("먼저 개인키를 넣고 [지갑 로드]를 눌러주세요."); return; }
 
       isRunning = !isRunning;
       const btn = document.getElementById('toggle-bot-btn');
@@ -364,257 +673,322 @@
       const statusText = document.getElementById('scanner-status-text');
 
       if (isRunning) {
-        btn.innerText = "■ 자율 매매 일시정지";
-        btn.className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95";
+        btn.innerText = "■ AI 자율 매매 정지";
+        btn.className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 px-4 rounded text-xs transition active:scale-95";
         indicator.className = "inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-dot";
-        statusText.innerText = "RUNNING · SCANNING RAYDIUM POOLS";
-        document.getElementById('badge-scan').innerText = "SCANNING";
-        document.getElementById('badge-scan').className = "badge bg-emerald-500/20 text-emerald-300";
-        addLog("[ENGINE] 전자동 신규 풀 스캐너 가동", "SUCCESS");
-        startPoolListener();
+        statusText.innerText = "RUNNING · HTTP MAJOR SCANNER + GEMINI AI";
+        addLog("[ENGINE] HTTP 자동 스캐너 & Gemini AI 자율 매매 가동", "SUCCESS");
+        scheduleNextScan(100);
+        scheduleNextTracker(2000);
       } else {
-        btn.innerText = "▶ 전자동 매매 시작";
-        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95";
+        btn.innerText = "▶ AI 자율 매매 시작";
+        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded text-xs transition active:scale-95";
         indicator.className = "inline-block w-2 h-2 rounded-full bg-slate-500";
         statusText.innerText = "ENGINE STOPPED";
-        document.getElementById('badge-scan').innerText = "IDLE";
-        document.getElementById('badge-scan').className = "badge bg-slate-800 text-slate-400";
-        addLog("[ENGINE] 자율 매매 엔진 정지", "WARN");
-
-        // 정지 시 하트비트 및 리스너 해제
-        if (heartbeatTimer) {
-          clearInterval(heartbeatTimer);
-          heartbeatTimer = null;
-        }
-        if (poolSubscriptionId !== null && connection) {
-          try { connection.removeOnLogsListener(poolSubscriptionId); } catch(e){}
-          poolSubscriptionId = null;
-        }
+        if (scanTimeout) { clearTimeout(scanTimeout); scanTimeout = null; }
+        addLog("[ENGINE] 신규 진입 스캐너 정지 (보유 포지션 추적은 유지됨)", "WARN");
       }
     }
 
-    // [3] 하트비트 핑 및 웹소켓 상시 유지 리스너
-    function startPoolListener() {
-      if (!connection || !isRunning) return;
-      const solana = window.solanaWeb3;
-      const ammPubkey = new solana.PublicKey(RAYDIUM_AMM_ADDR);
-
-      // 기존 구독이 남아있다면 중복 등록 방지를 위해 해제
-      if (poolSubscriptionId !== null) {
-        try { connection.removeOnLogsListener(poolSubscriptionId); } catch(e){}
-        poolSubscriptionId = null;
-      }
-
-      poolSubscriptionId = connection.onLogs(ammPubkey, async ({ logs, err, signature }) => {
-        if (!isRunning || err || isTradingLocked || activePosition) return;
-
-        if (logs.some(l => l.includes("initialize2"))) {
-          addLog(`[SCANNER] Raydium 신규 풀 감지: ${signature.slice(0, 8)}...`, "CHECK");
-          await evaluateAndTrade(signature);
-        }
-      }, 'confirmed');
-
-      // 30초마다 블록 슬롯을 요청하여 소켓을 활성화 상태로 유지(Keep-Alive)
-      if (!heartbeatTimer) {
-        heartbeatTimer = setInterval(async () => {
-          if (!isRunning || !connection) return;
-          try {
-            await connection.getSlot();
-          } catch (e) {
-            addLog("[SYSTEM] 소켓 끊김 감지 -> 자동 재연결 수행", "WARN");
-            startPoolListener();
-          }
-        }, 30000);
-      }
+    function scheduleNextScan(delayMs) {
+      if (scanTimeout) clearTimeout(scanTimeout);
+      if (!isRunning) return;
+      scanTimeout = setTimeout(runAutonomousScanCycle, delayMs);
     }
 
-    async function evaluateAndTrade(signature) {
-      if (isTradingLocked || activePosition) return;
-      isTradingLocked = true;
+    async function runAutonomousScanCycle() {
+      if (!isRunning) return;
+      const intervalSec = parseInt(document.getElementById('scan-interval').value) || 30;
 
       try {
-        const parsedTx = await connection.getParsedTransaction(signature, { maxSupportedTransactionVersion: 0 });
-        if (!parsedTx || !parsedTx.meta) return;
+        const snapshot = await fetchMajorMarketSnapshot();
+        const maxPos = parseInt(document.getElementById('max-positions').value) || 1;
+        updatePosCountBadge();
 
-        const postBalances = parsedTx.meta.postTokenBalances || [];
-        const detected = postBalances.find(b => b.mint !== SOL_MINT);
-        if (!detected) return;
+        if (activePositions.length >= maxPos) {
+          addLog(`[SCANNER] 보유 슬롯 가득 참 (${activePositions.length}/${maxPos}) -> 청산 대기`, "INFO");
+        } else if (!isOrderBusy) {
+          const now = Date.now();
+          const candidates = snapshot.filter(s =>
+            !activePositions.some(p => p.mint === s.mint) &&
+            (!cooldownMap[s.mint] || cooldownMap[s.mint] <= now)
+          );
 
-        const tokenMint = detected.mint;
-        addLog(`[TARGET] 토큰 추출: ${tokenMint.slice(0, 6)}...`, "CHECK");
+          if (candidates.length > 0) {
+            const decision = await askGeminiDecision(candidates);
+            renderAiDecision(decision);
 
-        const isSafe = await runRugCheck(tokenMint);
-        if (!isSafe) {
-          addLog(`[RUG CHECK] 위험 요소 감지 -> 진입 제외`, "WARN");
-          return;
-        }
+            const minConf = parseInt(document.getElementById('min-confidence').value) || 68;
+            addLog(`[AI 판단] ${decision.action} ${decision.symbol || ''} (확신도 ${decision.confidence || 0}%) - ${decision.reason}`, "AI");
 
-        addLog(`[RUG CHECK] 검증 통과 -> 매수 진입`, "SUCCESS");
-        await executeAutonomousBuy(tokenMint);
-      } catch (err) {
-        addLog(`분석 에러: ${err.message}`, "ERROR");
-      } finally {
-        if (!activePosition) isTradingLocked = false;
-      }
-    }
-
-    async function runRugCheck(mint) {
-      try {
-        const res = await fetch(`https://api.rugcheck.xyz/v1/tokens/${mint}/report/summary`);
-        if (!res.ok) return false;
-        const data = await res.json();
-        return data.score !== undefined && data.score < 1500;
-      } catch {
-        return false;
-      }
-    }
-
-    async function executeAutonomousBuy(targetMint) {
-      const solana = window.solanaWeb3;
-      const tradeSol = parseFloat(document.getElementById('trade-sol-amount').value) || 0.02;
-      const slippageBps = parseInt(document.getElementById('slippage-select').value) || 200;
-      const lamports = Math.floor(tradeSol * solana.LAMPORTS_PER_SOL);
-
-      document.getElementById('badge-exec').innerText = "ROUTING";
-      addLog(`[EXECUTOR] Jupiter Quote 계산 중...`, "CHECK");
-
-      try {
-        const quoteRes = await fetchJupiterQuote(SOL_MINT, targetMint, lamports, slippageBps);
-        addLog(`[EXECUTOR] 최적 경로 확보! outAmount: ${quoteRes.outAmount}`, "SUCCESS");
-
-        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString());
-        const txBytes = base64ToUint8Array(swapRes.swapTransaction);
-        const transaction = solana.VersionedTransaction.deserialize(txBytes);
-        transaction.sign([keypair]);
-
-        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
-        addLog(`[BUY FILLED] 체결 완료: TX ${txid.slice(0, 10)}...`, "SUCCESS");
-
-        activePosition = {
-          mint: targetMint,
-          amount: quoteRes.outAmount,
-          solCost: tradeSol,
-          startTime: Date.now()
-        };
-
-        document.getElementById('badge-exec').innerText = "HOLDING";
-        startPositionTracker();
-        await refreshBalance();
-      } catch (err) {
-        document.getElementById('badge-exec').innerText = "FAILED";
-        addLog(`매수 실패: ${err.message}`, "ERROR");
-        isTradingLocked = false;
-      }
-    }
-
-    // [5] 손익 감시 및 청산 (BEP 및 수수료 보호형 타임아웃 통합)
-    function startPositionTracker() {
-      if (!activePosition) return;
-      const solana = window.solanaWeb3;
-      const tpTarget = parseFloat(document.getElementById('target-tp').value) || 30;
-      const slTarget = -(parseFloat(document.getElementById('target-sl').value) || 10);
-      const MIN_PROFIT_TO_EXIT = 3.0; // 타임아웃 시 최소 수수료 보전 기준 (+3.0%)
-      
-      let peakPnl = 0; // 진입 후 기록한 최고 수익률
-
-      document.getElementById('badge-track').innerText = "MONITORING";
-
-      monitorTimer = setInterval(async () => {
-        if (!activePosition) {
-          clearInterval(monitorTimer);
-          return;
-        }
-
-        try {
-          const quote = await fetchJupiterQuote(activePosition.mint, SOL_MINT, activePosition.amount, 300);
-          if (!quote || quote.error) return;
-
-          const currentSolVal = quote.outAmount / solana.LAMPORTS_PER_SOL;
-          const pnl = ((currentSolVal - activePosition.solCost) / activePosition.solCost) * 100;
-          
-          if (pnl > peakPnl) peakPnl = pnl;
-
-          const pnlDisplay = document.getElementById('current-pnl');
-          pnlDisplay.innerText = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}% (최고: ${peakPnl.toFixed(1)}%)`;
-          pnlDisplay.className = `text-xs font-semibold font-mono ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-
-          const elapsed = (Date.now() - activePosition.startTime) / 1000;
-
-          // 1. 목표 익절 (+30% 이상 도달 시)
-          if (pnl >= tpTarget) {
-            clearInterval(monitorTimer);
-            addLog(`[TARGET HIT] 목표 익절 달성 (${pnl.toFixed(2)}%) -> 시장가 청산`, "SUCCESS");
-            await executeAutonomousSell(quote, true);
-            return;
-          }
-
-          // 2. 본전 보장(BEP) 트레일링 스탑: +5% 이상 올랐다가 +1.5%까지 밀릴 때 원금 보전
-          if (peakPnl >= 5.0 && pnl <= 1.5) {
-            clearInterval(monitorTimer);
-            addLog(`[BEP EXIT] 최고점(${peakPnl.toFixed(1)}%) 대비 하락 -> 본전 보장 청산 (${pnl.toFixed(2)}%)`, "WARN");
-            await executeAutonomousSell(quote, true);
-            return;
-          }
-
-          // 3. 손절선 도달 (-10% 이하 하락 시)
-          if (pnl <= slTarget) {
-            clearInterval(monitorTimer);
-            addLog(`[STOP LOSS] 손절선 도달 (${pnl.toFixed(2)}%) -> 강제 청산`, "EXIT");
-            await executeAutonomousSell(quote, false);
-            return;
-          }
-
-          // 4. 타임아웃(10분 경과): 최소 수수료선(+3%)을 넘겼을 때만 정리, 아니면 반등 대기
-          if (elapsed >= 600) {
-            if (pnl >= MIN_PROFIT_TO_EXIT) {
-              clearInterval(monitorTimer);
-              addLog(`[TIME EXIT] 10분 경과 및 수수료 보전 완료 (${pnl.toFixed(2)}%) -> 청산`, "EXIT");
-              await executeAutonomousSell(quote, true);
-            } else if (elapsed >= 1200) { // 20분 초과 시에는 자금 회수를 위해 정리
-              clearInterval(monitorTimer);
-              addLog(`[MAX TIME] 20분 장기 횡보 -> 자금 회수 청산 (${pnl.toFixed(2)}%)`, "WARN");
-              await executeAutonomousSell(quote, pnl >= 0);
+            if (decision.action === "BUY" && decision.symbol && Number(decision.confidence) >= minConf) {
+              const target = candidates.find(c => c.symbol === decision.symbol);
+              if (target) {
+                await executeAutonomousBuy(target, decision);
+              }
             }
           }
-        } catch (err) {}
-      }, 3000);
+        }
+      } catch (err) {
+        addLog(`[SCANNER 오류] ${err.message} -> 다음 주기에 자동 재시도`, "WARN");
+      } finally {
+        if (isRunning) scheduleNextScan(intervalSec * 1000);
+      }
     }
 
-    async function executeAutonomousSell(quoteRes, isWin) {
-      const solana = window.solanaWeb3;
-      document.getElementById('badge-exec').innerText = "SELLING";
+    // 매수 없이 AI 시장 분석만 1회 테스트
+    async function runDryAiCheck() {
+      addLog("[TEST] DexScreener 수급 조회 및 Gemini AI 분석 테스트 시작...", "CHECK");
       try {
-        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString());
+        const snapshot = await fetchMajorMarketSnapshot();
+        const decision = await askGeminiDecision(snapshot);
+        renderAiDecision(decision);
+        addLog(`[AI 테스트 결과] ${decision.action} ${decision.symbol || ''} (${decision.confidence || 0}%) - ${decision.reason}`, "AI");
+      } catch (err) {
+        addLog(`[AI 테스트 오류] ${err.message}`, "ERROR");
+      }
+    }
+
+    // ===== 9. 매수 실행 (체결 확정 검증 + 실제 보유 수량 기록) =====
+    async function executeAutonomousBuy(tokenObj, aiPlan) {
+      if (isOrderBusy) return;
+      isOrderBusy = true;
+
+      const solana = window.solanaWeb3;
+      const tradeSol = parseFloat(document.getElementById('trade-sol-amount').value) || 0.02;
+      const slippageBps = parseInt(document.getElementById('slippage-select').value) || 150;
+      const userMaxTp = parseFloat(document.getElementById('target-tp').value) || 10;
+      const userMaxSl = parseFloat(document.getElementById('target-sl').value) || 5;
+
+      try {
+        const solBal = await refreshBalance();
+        if (solBal < tradeSol + 0.01) {
+          addLog(`[SIZER] SOL 잔고 부족 (현재 ${solBal.toFixed(4)} SOL, 가스 예비 포함 ${(tradeSol + 0.01).toFixed(4)} SOL 필요)`, "WARN");
+          return;
+        }
+
+        const lamports = Math.floor(tradeSol * solana.LAMPORTS_PER_SOL);
+        addLog(`[BUY] ${tokenObj.symbol} ${tradeSol} SOL 매수 견적 조회 중...`, "CHECK");
+
+        const quoteRes = await fetchJupiterQuote(SOL_MINT, tokenObj.mint, lamports, slippageBps);
+        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString(), 50000);
+
         const txBytes = base64ToUint8Array(swapRes.swapTransaction);
         const transaction = solana.VersionedTransaction.deserialize(txBytes);
         transaction.sign([keypair]);
 
-        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
-        addLog(`[EXIT COMPLETE] 청산 완료: TX ${txid.slice(0, 10)}...`, "SUCCESS");
+        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true, maxRetries: 2 });
+        addLog(`[BUY SENT] ${tokenObj.symbol} 전송 완료 (TX: ${txid.slice(0, 10)}...) 온체인 확정 확인 중...`, "INFO");
 
+        const conf = await confirmTxViaHttp(txid);
+        if (!conf.confirmed) {
+          throw new Error(`매수 미체결: ${conf.error}`);
+        }
+
+        // 온체인 실제 수령 수량 확인 (슬리피지 차감 반영)
+        await sleep(1500);
+        const actualRaw = await getWalletTokenAmountRaw(tokenObj.mint);
+        const finalRawAmount = (actualRaw && BigInt(actualRaw) > 0n) ? actualRaw : quoteRes.outAmount;
+
+        // AI 제안 TP/SL을 사용자 안전 범위 내로 클램핑
+        const tp = Math.max(5, Math.min(userMaxTp, Number(aiPlan?.tp_percent) || userMaxTp));
+        const sl = Math.max(3, Math.min(userMaxSl, Number(aiPlan?.sl_percent) || userMaxSl));
+
+        activePositions.push({
+          id: `${tokenObj.symbol}_${Date.now()}`,
+          symbol: tokenObj.symbol,
+          mint: tokenObj.mint,
+          amountRaw: finalRawAmount,
+          solCost: tradeSol,
+          startTime: Date.now(),
+          tp,
+          sl,
+          peakPnl: 0,
+          lastPnl: 0,
+          reason: aiPlan?.reason || "",
+          selling: false
+        });
+
+        addLog(`[BUY CONFIRMED] ${tokenObj.symbol} 체결 확정! (TP +${tp}% / SL -${sl}%)`, "SUCCESS");
+        renderPositions();
+        await refreshBalance();
+        scheduleNextTracker(2000);
+      } catch (err) {
+        addLog(`[BUY FAILED] ${tokenObj.symbol} 매수 실패: ${err.message}`, "ERROR");
+      } finally {
+        isOrderBusy = false;
+      }
+    }
+
+    // ===== 10. 다중 포지션 TP / SL / BEP 순차 추적기 =====
+    function scheduleNextTracker(delayMs) {
+      if (trackerTimeout) clearTimeout(trackerTimeout);
+      if (activePositions.length === 0 && !isRunning) return;
+      trackerTimeout = setTimeout(monitorPositionsLoop, delayMs);
+    }
+
+    async function monitorPositionsLoop() {
+      if (activePositions.length === 0) {
+        renderPositions();
+        if (isRunning) scheduleNextTracker(5000);
+        return;
+      }
+
+      const solana = window.solanaWeb3;
+      for (const pos of [...activePositions]) {
+        if (pos.selling) continue;
+        try {
+          const quote = await fetchJupiterQuote(pos.mint, SOL_MINT, pos.amountRaw, 250);
+          if (!quote || quote.error) continue;
+
+          const currentSolVal = quote.outAmount / solana.LAMPORTS_PER_SOL;
+          const pnl = ((currentSolVal - pos.solCost) / pos.solCost) * 100;
+          pos.lastPnl = pnl;
+          if (pnl > pos.peakPnl) pos.peakPnl = pnl;
+
+          const elapsed = (Date.now() - pos.startTime) / 1000;
+          renderPositions();
+
+          // 1) 목표 익절
+          if (pnl >= pos.tp) {
+            addLog(`[TP HIT] ${pos.symbol} +${pnl.toFixed(2)}% 도달 -> 익절 청산`, "SUCCESS");
+            await executeAutonomousSell(pos, "TP 익절");
+          }
+          // 2) 본전 보장(BEP) 트레일링: +3.5% 이상 갔다가 +1.2%로 밀리면 원금·수수료 보전 청산
+          else if (pos.peakPnl >= 3.5 && pnl <= 1.2) {
+            addLog(`[BEP EXIT] ${pos.symbol} 최고 +${pos.peakPnl.toFixed(1)}% -> +${pnl.toFixed(2)}% 본전 보호 청산`, "WARN");
+            await executeAutonomousSell(pos, "BEP 보호");
+          }
+          // 3) 손절선
+          else if (pnl <= -pos.sl) {
+            addLog(`[SL HIT] ${pos.symbol} ${pnl.toFixed(2)}% 손절선 이탈 -> 손절 청산`, "EXIT");
+            await executeAutonomousSell(pos, "손절");
+          }
+          // 4) 보호형 타임아웃: 25분 경과 시 +1.5% 이상이면 정리, 40분 경과 시 순환을 위해 정리
+          else if (elapsed >= 1500 && pnl >= 1.5) {
+            addLog(`[TIME EXIT] ${pos.symbol} 25분 경과 수익 보전(+${pnl.toFixed(2)}%) -> 청산`, "EXIT");
+            await executeAutonomousSell(pos, "시간 수익청산");
+          } else if (elapsed >= 2400) {
+            addLog(`[MAX TIME] ${pos.symbol} 40분 장기 횡보(${pnl.toFixed(2)}%) -> 자금 회수 청산`, "WARN");
+            await executeAutonomousSell(pos, "장기횡보 청산");
+          }
+
+          // Jupiter 무료 API(초당 1회) 보호용 1.2초 간격
+          await sleep(1200);
+        } catch (err) {
+          // 일시적 조회 오류는 무시하고 다음 주기에 재조회
+        }
+      }
+
+      if (activePositions.length > 0 || isRunning) {
+        scheduleNextTracker(4000);
+      }
+    }
+
+    // ===== 11. 매도 청산 (실제 지갑 전량 조회 + 확정 검증) =====
+    async function executeAutonomousSell(pos, exitLabel = "자동 청산") {
+      if (pos.selling) return;
+      pos.selling = true;
+      renderPositions();
+
+      const solana = window.solanaWeb3;
+      try {
+        // 매도 직전 실제 지갑 잔고 재확인 (미세 오차로 인한 실패 방지)
+        const actualRaw = await getWalletTokenAmountRaw(pos.mint);
+        if (actualRaw === "0") {
+          addLog(`[SELL SKIP] ${pos.symbol} 지갑 보유량 0 확인 -> 포지션 목록에서 정리`, "WARN");
+          activePositions = activePositions.filter(p => p.id !== pos.id);
+          renderPositions();
+          return;
+        }
+        const sellAmount = actualRaw || pos.amountRaw;
+
+        const quoteRes = await fetchJupiterQuote(pos.mint, SOL_MINT, sellAmount, 300);
+        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString(), 100000);
+
+        const txBytes = base64ToUint8Array(swapRes.swapTransaction);
+        const transaction = solana.VersionedTransaction.deserialize(txBytes);
+        transaction.sign([keypair]);
+
+        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true, maxRetries: 2 });
+        addLog(`[SELL SENT] ${pos.symbol} (${exitLabel}) TX ${txid.slice(0, 10)}... 확정 대기`, "INFO");
+
+        const conf = await confirmTxViaHttp(txid);
+        if (!conf.confirmed) {
+          throw new Error(`청산 미확정: ${conf.error}`);
+        }
+
+        const isWin = pos.lastPnl >= 0;
         if (isWin) wins++; else losses++;
         document.getElementById('win-count').innerText = wins;
         document.getElementById('loss-count').innerText = losses;
-      } catch (err) {
-        addLog(`청산 실패: ${err.message}`, "ERROR");
-      } finally {
-        activePosition = null;
-        isTradingLocked = false;
-        document.getElementById('current-pnl').innerText = "+0.00%";
-        document.getElementById('badge-track').innerText = "NO POS";
-        document.getElementById('badge-exec').innerText = "READY";
+
+        // 청산 후 5분 재진입 쿨다운
+        cooldownMap[pos.mint] = Date.now() + 300000;
+        activePositions = activePositions.filter(p => p.id !== pos.id);
+
+        addLog(`[EXIT CONFIRMED] ${pos.symbol} 청산 완료! 최종 PnL: ${pos.lastPnl >= 0 ? '+' : ''}${pos.lastPnl.toFixed(2)}%`, "SUCCESS");
         await refreshBalance();
+      } catch (err) {
+        pos.selling = false;
+        addLog(`[SELL FAILED] ${pos.symbol} 청산 재시도 예정: ${err.message}`, "ERROR");
+      } finally {
+        renderPositions();
       }
     }
 
-    function simulateSingleCycle() {
-      if (!keypair) {
-        alert("지갑을 먼저 로드해 주세요.");
+    window.manualSellPosition = async function(posId) {
+      const pos = activePositions.find(p => p.id === posId);
+      if (!pos) return;
+      addLog(`[MANUAL] ${pos.symbol} 수동 시장가 청산 요청`, "WARN");
+      await executeAutonomousSell(pos, "수동 청산");
+    };
+
+    function updatePosCountBadge() {
+      const maxPos = document.getElementById('max-positions').value;
+      document.getElementById('pos-count-badge').innerText = `${activePositions.length} / ${maxPos} POS`;
+    }
+
+    function renderPositions() {
+      updatePosCountBadge();
+      const box = document.getElementById('positions-container');
+      if (activePositions.length === 0) {
+        box.innerHTML = `
+          <div class="text-xs text-slate-500 bg-black/30 border border-slate-800/80 rounded p-3 text-center">
+            현재 보유 중인 포지션이 없습니다. (HTTP 스캐너 조건 충족 시 자동 진입)
+          </div>`;
         return;
       }
-      addLog("[TEST] 단일 테스트 사이클 트리거 (BONK)", "WARN");
-      executeAutonomousBuy("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+
+      box.innerHTML = activePositions.map(pos => {
+        const mins = Math.floor((Date.now() - pos.startTime) / 60000);
+        const secs = Math.floor(((Date.now() - pos.startTime) % 60000) / 1000);
+        const pnlCls = pos.lastPnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        return `
+          <div class="bg-black/40 border border-slate-700/80 rounded p-2.5 flex justify-between items-center gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white font-mono">${pos.symbol}</span>
+                <span class="font-mono font-bold ${pnlCls}">${pos.lastPnl >= 0 ? '+' : ''}${pos.lastPnl.toFixed(2)}%</span>
+                <span class="text-[10px] text-slate-400">(최고 +${pos.peakPnl.toFixed(1)}%)</span>
+              </div>
+              <div class="text-[10px] text-slate-500 font-mono mt-0.5">
+                투입 ${pos.solCost} SOL · TP +${pos.tp}% / SL -${pos.sl}% · 경과 ${mins}분 ${secs}초
+              </div>
+            </div>
+            <button type="button" onclick="manualSellPosition('${pos.id}')" ${pos.selling ? 'disabled' : ''}
+                    class="bg-rose-900/70 hover:bg-rose-700 text-rose-200 px-2.5 py-1 rounded text-[11px] border border-rose-700/60 shrink-0">
+              ${pos.selling ? '청산중...' : '수동 청산'}
+            </button>
+          </div>
+        `;
+      }).join('');
     }
+
+    // 페이지 로드 시 6대 메이저 시세 1회 자동 조회
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshMarketTable();
+    });
   </script>
 </body>
 </html>
