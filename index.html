@@ -5,11 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grok Bot Terminal · Fully Autonomous V1.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- 안정적인 단일 글로벌 CDN 스크립트 로드 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/solana-web3.js/1.87.6/index.iife.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/buffer@6.0.3/index.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bs58@5.0.0/dist/index.min.js"></script>
+  <!-- 검증된 단일 공식 솔라나 Web3 번들 -->
+  <script src="https://unpkg.com/@solana/web3.js@1.87.6/lib/index.iife.min.js"></script>
 
   <style>
     body { background-color: #0b0e14; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; color: #cbd5e1; }
@@ -69,8 +66,8 @@
                  class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
         </div>
         <div class="flex gap-2">
-          <button onclick="initWallet()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-1.5 rounded text-xs transition">지갑 로드</button>
-          <button onclick="refreshBalance()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded text-xs border border-slate-700">잔고 조회</button>
+          <button type="button" onclick="initWallet()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-1.5 rounded text-xs transition active:scale-95">지갑 로드</button>
+          <button type="button" onclick="refreshBalance()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded text-xs border border-slate-700">잔고 조회</button>
         </div>
       </div>
       <div id="wallet-address" class="text-[11px] text-slate-500 mt-2 font-mono truncate">지갑 미연결</div>
@@ -163,11 +160,11 @@
         </div>
 
         <div class="flex gap-2">
-          <button id="toggle-bot-btn" onclick="toggleAutonomousBot()" 
-                  class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition">
+          <button id="toggle-bot-btn" type="button" onclick="toggleAutonomousBot()" 
+                  class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95">
             ▶ 전자동 매매 시작
           </button>
-          <button onclick="simulateSingleCycle()" 
+          <button type="button" onclick="simulateSingleCycle()" 
                   class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 px-3 rounded text-xs border border-slate-700">
             테스트 1회 실행
           </button>
@@ -182,16 +179,50 @@
         <span class="text-[10px] text-slate-500">Zero-Human Touch Pipeline</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 초기화 완료.</div>
+        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. 비밀키를 입력하고 지갑 로드를 누르세요.</div>
       </div>
     </div>
   </div>
 
   <script>
-    // 전역 객체 정규화 (브라우저 번들 호환성 보장)
-    const solana = window.solanaWeb3 || window.solana;
-    const BufferClass = window.buffer?.Buffer || window.Buffer;
-    const bs58Decoder = window.bs58?.default || window.bs58;
+    // --- [외부 라이브러리 없이 직접 동작하는 순수 Base58 디코더 내장] ---
+    const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const ALPHABET_MAP = {};
+    for (let i = 0; i < ALPHABET.length; i++) ALPHABET_MAP[ALPHABET.charAt(i)] = i;
+
+    function decodeBase58(string) {
+      if (string.length === 0) return new Uint8Array(0);
+      const bytes = [0];
+      for (let i = 0; i < string.length; i++) {
+        const c = string.charAt(i);
+        if (!(c in ALPHABET_MAP)) throw new Error(`유효하지 않은 문자 발견: ${c}`);
+        for (let j = 0; j < bytes.length; j++) bytes[j] *= 58;
+        bytes[0] += ALPHABET_MAP[c];
+        let carry = 0;
+        for (let j = 0; j < bytes.length; ++j) {
+          bytes[j] += carry;
+          carry = bytes[j] >> 8;
+          bytes[j] &= 0xff;
+        }
+        while (carry) {
+          bytes.push(carry & 0xff);
+          carry >>= 8;
+        }
+      }
+      for (let i = 0; string.charAt(i) === '1' && i < string.length - 1; i++) bytes.push(0);
+      return new Uint8Array(bytes.reverse());
+    }
+
+    // Base64 to Uint8Array 변환기 (외부 Buffer 라이브러리 제거)
+    function base64ToUint8Array(base64) {
+      const binaryString = window.atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes;
+    }
 
     const SOL_MINT = "So11111111111111111111111111111111111111112";
     const RAYDIUM_AMM_ADDR = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
@@ -233,30 +264,24 @@
       const customRpc = document.getElementById('custom-rpc').value.trim() || "https://api.mainnet-beta.solana.com";
 
       if (!keyStr) {
-        alert("비밀키를 입력하세요.");
+        alert("Phantom 지갑의 Base58 개인키를 입력해 주세요.");
         return;
       }
 
-      // 라이브러리 가용성 정밀 확인
+      const solana = window.solanaWeb3;
       if (!solana || !solana.Keypair) {
-        alert("솔라나 Web3 라이브러리를 찾을 수 없습니다. 브라우저 확장프로그램(광고차단기)이 CDN을 차단했는지 확인하세요.");
-        addLog("solanaWeb3 바인딩 실패", "ERROR");
-        return;
-      }
-      if (!bs58Decoder || typeof bs58Decoder.decode !== 'function') {
-        alert("Base58 디코더 라이브러리를 찾을 수 없습니다.");
-        addLog("bs58 바인딩 실패", "ERROR");
+        alert("솔라나 핵심 모듈을 불러오는 중입니다. 잠시 후(3~5초 뒤) 다시 시도해 주세요.");
+        addLog("solanaWeb3 모듈 로드 대기 중", "WARN");
         return;
       }
 
       try {
-        connection = new solana.Connection(customRpc, "confirmed");
-        const decoded = bs58Decoder.decode(keyStr);
-
+        const decoded = decodeBase58(keyStr);
         if (decoded.length !== 64) {
-          throw new Error(`키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트). 단어(시드 구문)가 아닌 Base58 비공개키인지 확인하세요.`);
+          throw new Error(`비밀키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트).\n12개 단어(시드 문구)가 아닌 개별 비공개 키인지 확인하세요.`);
         }
 
+        connection = new solana.Connection(customRpc, "confirmed");
         keypair = solana.Keypair.fromSecretKey(decoded);
         const pubkey = keypair.publicKey.toString();
 
@@ -264,18 +289,19 @@
         addLog(`지갑 연동 성공: ${pubkey.slice(0, 6)}...${pubkey.slice(-4)}`, "SUCCESS");
         await refreshBalance();
       } catch (err) {
-        alert(`지갑 로드 오류: ${err.message}`);
-        addLog(`지갑 로드 오류: ${err.message}`, "ERROR");
+        alert(`지갑 로드 오류:\n${err.message}`);
+        addLog(`지갑 로드 실패: ${err.message}`, "ERROR");
       }
     }
 
     async function refreshBalance() {
       if (!keypair || !connection) return;
+      const solana = window.solanaWeb3;
       try {
         const lamports = await connection.getBalance(keypair.publicKey);
         const sol = lamports / solana.LAMPORTS_PER_SOL;
         document.getElementById('sol-balance').innerText = `${sol.toFixed(4)} SOL`;
-        addLog(`잔고 동기화: ${sol.toFixed(4)} SOL`);
+        addLog(`잔고 동기화 완료: ${sol.toFixed(4)} SOL`);
       } catch (err) {
         addLog(`잔고 조회 지연: ${err.message}`, "WARN");
       }
@@ -295,7 +321,7 @@
 
       if (isRunning) {
         btn.innerText = "■ 자율 매매 일시정지";
-        btn.className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 px-5 rounded text-xs transition";
+        btn.className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95";
         indicator.className = "inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-dot";
         statusText.innerText = "RUNNING · SCANNING RAYDIUM POOLS";
         document.getElementById('badge-scan').innerText = "SCANNING";
@@ -304,7 +330,7 @@
         startPoolListener();
       } else {
         btn.innerText = "▶ 전자동 매매 시작";
-        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition";
+        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition active:scale-95";
         indicator.className = "inline-block w-2 h-2 rounded-full bg-slate-500";
         statusText.innerText = "ENGINE STOPPED";
         document.getElementById('badge-scan').innerText = "IDLE";
@@ -316,6 +342,7 @@
     // [3] 온체인 풀 리스너
     function startPoolListener() {
       if (!connection || !isRunning) return;
+      const solana = window.solanaWeb3;
       const ammPubkey = new solana.PublicKey(RAYDIUM_AMM_ADDR);
 
       connection.onLogs(ammPubkey, async ({ logs, err, signature }) => {
@@ -371,6 +398,7 @@
 
     // [4] Jupiter 매수 실행
     async function executeAutonomousBuy(targetMint) {
+      const solana = window.solanaWeb3;
       const tradeSol = parseFloat(document.getElementById('trade-sol-amount').value) || 0.02;
       const slippageBps = parseInt(document.getElementById('slippage-select').value) || 200;
       const lamports = Math.floor(tradeSol * solana.LAMPORTS_PER_SOL);
@@ -392,12 +420,12 @@
           })
         }).then(r => r.json());
 
-        const txBuf = BufferClass ? BufferClass.from(swapRes.swapTransaction, 'base64') : Uint8Array.from(atob(swapRes.swapTransaction), c => c.charCodeAt(0));
-        const transaction = solana.VersionedTransaction.deserialize(txBuf);
+        const txBytes = base64ToUint8Array(swapRes.swapTransaction);
+        const transaction = solana.VersionedTransaction.deserialize(txBytes);
         transaction.sign([keypair]);
 
         const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
-        addLog(`[BUY FILLED] 체결: TX ${txid.slice(0, 10)}...`, "SUCCESS");
+        addLog(`[BUY FILLED] 체결 완료: TX ${txid.slice(0, 10)}...`, "SUCCESS");
 
         activePosition = {
           mint: targetMint,
@@ -414,9 +442,10 @@
       }
     }
 
-    // [5] 실시간 손익 감시 및 청산
+    // [5] 손익 감시 및 청산
     function startPositionTracker() {
       if (!activePosition) return;
+      const solana = window.solanaWeb3;
       const tpTarget = parseFloat(document.getElementById('target-tp').value) || 20;
       const slTarget = -(parseFloat(document.getElementById('target-sl').value) || 10);
 
@@ -451,6 +480,7 @@
     }
 
     async function executeAutonomousSell(quoteRes, isWin) {
+      const solana = window.solanaWeb3;
       try {
         const swapRes = await fetch('https://quote-api.jup.ag/v6/swap', {
           method: 'POST',
@@ -464,8 +494,8 @@
           })
         }).then(r => r.json());
 
-        const txBuf = BufferClass ? BufferClass.from(swapRes.swapTransaction, 'base64') : Uint8Array.from(atob(swapRes.swapTransaction), c => c.charCodeAt(0));
-        const transaction = solana.VersionedTransaction.deserialize(txBuf);
+        const txBytes = base64ToUint8Array(swapRes.swapTransaction);
+        const transaction = solana.VersionedTransaction.deserialize(txBytes);
         transaction.sign([keypair]);
 
         const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
@@ -486,7 +516,7 @@
 
     function simulateSingleCycle() {
       if (!keypair) {
-        alert("지갑을 먼저 로드하세요.");
+        alert("지갑을 먼저 로드해 주세요.");
         return;
       }
       addLog("[TEST] 단일 테스트 사이클 트리거 (BONK)", "WARN");
