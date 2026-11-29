@@ -26,7 +26,7 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="font-bold text-base text-white">Grok Bot Terminal</span>
-            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL/BEP ENGINE</span>
+            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL/BEP · HEARTBEAT</span>
           </div>
           <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
             <span id="scanner-indicator" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
@@ -134,7 +134,7 @@
       </div>
     </div>
 
-    <!-- 4. 제어 콘솔 (기본 TP 30%로 상향) -->
+    <!-- 4. 제어 콘솔 -->
     <div class="terminal-card p-4">
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div class="flex items-center gap-4">
@@ -180,10 +180,10 @@
     <div class="terminal-card p-4">
       <div class="flex justify-between items-center mb-2">
         <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
-        <span class="text-[10px] text-emerald-400 font-mono">BEP & Protective Exit Active</span>
+        <span class="text-[10px] text-emerald-400 font-mono">Heartbeat Keep-Alive Active</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 TP: +30%, BEP 트레일링 보호 활성화)</div>
+        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 TP: +30%, BEP 트레일링, 하트비트 세션 보호)</div>
         <div class="text-slate-500">[SYSTEM] 비밀키를 입력하고 [지갑 로드]를 누르세요.</div>
       </div>
     </div>
@@ -279,6 +279,10 @@
     let logLine = 0;
     let wins = 0;
     let losses = 0;
+
+    // 하트비트 및 웹소켓 세션 관리 변수
+    let poolSubscriptionId = null;
+    let heartbeatTimer = null;
 
     function addLog(msg, type = "INFO") {
       logLine++;
@@ -376,15 +380,32 @@
         document.getElementById('badge-scan').innerText = "IDLE";
         document.getElementById('badge-scan').className = "badge bg-slate-800 text-slate-400";
         addLog("[ENGINE] 자율 매매 엔진 정지", "WARN");
+
+        // 정지 시 하트비트 및 리스너 해제
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+        if (poolSubscriptionId !== null && connection) {
+          try { connection.removeOnLogsListener(poolSubscriptionId); } catch(e){}
+          poolSubscriptionId = null;
+        }
       }
     }
 
+    // [3] 하트비트 핑 및 웹소켓 상시 유지 리스너
     function startPoolListener() {
       if (!connection || !isRunning) return;
       const solana = window.solanaWeb3;
       const ammPubkey = new solana.PublicKey(RAYDIUM_AMM_ADDR);
 
-      connection.onLogs(ammPubkey, async ({ logs, err, signature }) => {
+      // 기존 구독이 남아있다면 중복 등록 방지를 위해 해제
+      if (poolSubscriptionId !== null) {
+        try { connection.removeOnLogsListener(poolSubscriptionId); } catch(e){}
+        poolSubscriptionId = null;
+      }
+
+      poolSubscriptionId = connection.onLogs(ammPubkey, async ({ logs, err, signature }) => {
         if (!isRunning || err || isTradingLocked || activePosition) return;
 
         if (logs.some(l => l.includes("initialize2"))) {
@@ -392,6 +413,19 @@
           await evaluateAndTrade(signature);
         }
       }, 'confirmed');
+
+      // 30초마다 블록 슬롯을 요청하여 소켓을 활성화 상태로 유지(Keep-Alive)
+      if (!heartbeatTimer) {
+        heartbeatTimer = setInterval(async () => {
+          if (!isRunning || !connection) return;
+          try {
+            await connection.getSlot();
+          } catch (e) {
+            addLog("[SYSTEM] 소켓 끊김 감지 -> 자동 재연결 수행", "WARN");
+            startPoolListener();
+          }
+        }, 30000);
+      }
     }
 
     async function evaluateAndTrade(signature) {
