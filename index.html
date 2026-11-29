@@ -26,7 +26,7 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="font-bold text-base text-white">Grok Bot Terminal</span>
-            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL ENGINE</span>
+            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL/BEP ENGINE</span>
           </div>
           <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
             <span id="scanner-indicator" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
@@ -50,7 +50,7 @@
       </div>
     </div>
 
-    <!-- 2. 지갑 및 설정 패널 (API Key & RPC 기본값 내장) -->
+    <!-- 2. 지갑 및 설정 패널 (Jupiter Key & PublicNode 기본 내장) -->
     <div class="terminal-card p-4 border-amber-500/20">
       <div class="flex justify-between items-center mb-2">
         <span class="font-bold text-amber-400 text-xs">🔐 전용 트레이딩 지갑 연동</span>
@@ -117,11 +117,11 @@
 
       <div class="terminal-card p-3 border-cyan-500/30">
         <div class="flex justify-between items-center mb-1">
-          <span class="text-[10px] text-cyan-400 font-bold">5. TP/SL TRACKER</span>
+          <span class="text-[10px] text-cyan-400 font-bold">5. TP/SL/BEP</span>
           <span id="badge-track" class="badge bg-cyan-500/20 text-cyan-300">NO POS</span>
         </div>
-        <div class="text-xs font-semibold text-cyan-400 font-mono" id="current-pnl">+0.00%</div>
-        <div class="text-[10px] text-slate-500 mt-1">익절 +20% / 손절 -10%</div>
+        <div class="text-xs font-semibold text-cyan-400 font-mono truncate" id="current-pnl">+0.00%</div>
+        <div class="text-[10px] text-slate-500 mt-1">TP +30% / SL -10% / BEP</div>
       </div>
 
       <div class="terminal-card p-3">
@@ -134,7 +134,7 @@
       </div>
     </div>
 
-    <!-- 4. 제어 콘솔 -->
+    <!-- 4. 제어 콘솔 (기본 TP 30%로 상향) -->
     <div class="terminal-card p-4">
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div class="flex items-center gap-4">
@@ -145,7 +145,7 @@
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">목표 익절 (%)</label>
-            <input type="number" id="target-tp" value="20" 
+            <input type="number" id="target-tp" value="30" 
                    class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-emerald-400 font-mono w-20">
           </div>
           <div>
@@ -180,10 +180,10 @@
     <div class="terminal-card p-4">
       <div class="flex justify-between items-center mb-2">
         <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
-        <span class="text-[10px] text-emerald-400 font-mono">Jupiter API Key Connected</span>
+        <span class="text-[10px] text-emerald-400 font-mono">BEP & Protective Exit Active</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (Jupiter API Key & PublicNode 준비됨)</div>
+        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 TP: +30%, BEP 트레일링 보호 활성화)</div>
         <div class="text-slate-500">[SYSTEM] 비밀키를 입력하고 [지갑 로드]를 누르세요.</div>
       </div>
     </div>
@@ -228,7 +228,7 @@
       return bytes;
     }
 
-    // Jupiter Swap V1 공식 API (인증 헤더 적용)
+    // Jupiter Swap V1 공식 API
     async function fetchJupiterQuote(inputMint, outputMint, amount, slippageBps) {
       const apiKey = document.getElementById('jup-api-key').value.trim();
       const headers = {};
@@ -473,11 +473,15 @@
       }
     }
 
+    // [5] 손익 감시 및 청산 (BEP 및 수수료 보호형 타임아웃 통합)
     function startPositionTracker() {
       if (!activePosition) return;
       const solana = window.solanaWeb3;
-      const tpTarget = parseFloat(document.getElementById('target-tp').value) || 20;
+      const tpTarget = parseFloat(document.getElementById('target-tp').value) || 30;
       const slTarget = -(parseFloat(document.getElementById('target-sl').value) || 10);
+      const MIN_PROFIT_TO_EXIT = 3.0; // 타임아웃 시 최소 수수료 보전 기준 (+3.0%)
+      
+      let peakPnl = 0; // 진입 후 기록한 최고 수익률
 
       document.getElementById('badge-track').innerText = "MONITORING";
 
@@ -493,16 +497,50 @@
 
           const currentSolVal = quote.outAmount / solana.LAMPORTS_PER_SOL;
           const pnl = ((currentSolVal - activePosition.solCost) / activePosition.solCost) * 100;
+          
+          if (pnl > peakPnl) peakPnl = pnl;
 
           const pnlDisplay = document.getElementById('current-pnl');
-          pnlDisplay.innerText = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%`;
+          pnlDisplay.innerText = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}% (최고: ${peakPnl.toFixed(1)}%)`;
           pnlDisplay.className = `text-xs font-semibold font-mono ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
           const elapsed = (Date.now() - activePosition.startTime) / 1000;
-          if (pnl >= tpTarget || pnl <= slTarget || elapsed >= 600) {
+
+          // 1. 목표 익절 (+30% 이상 도달 시)
+          if (pnl >= tpTarget) {
             clearInterval(monitorTimer);
-            addLog(`[AUTO EXIT] PnL ${pnl.toFixed(2)}% -> 시장가 청산`, "EXIT");
-            await executeAutonomousSell(quote, pnl >= 0);
+            addLog(`[TARGET HIT] 목표 익절 달성 (${pnl.toFixed(2)}%) -> 시장가 청산`, "SUCCESS");
+            await executeAutonomousSell(quote, true);
+            return;
+          }
+
+          // 2. 본전 보장(BEP) 트레일링 스탑: +5% 이상 올랐다가 +1.5%까지 밀릴 때 원금 보전
+          if (peakPnl >= 5.0 && pnl <= 1.5) {
+            clearInterval(monitorTimer);
+            addLog(`[BEP EXIT] 최고점(${peakPnl.toFixed(1)}%) 대비 하락 -> 본전 보장 청산 (${pnl.toFixed(2)}%)`, "WARN");
+            await executeAutonomousSell(quote, true);
+            return;
+          }
+
+          // 3. 손절선 도달 (-10% 이하 하락 시)
+          if (pnl <= slTarget) {
+            clearInterval(monitorTimer);
+            addLog(`[STOP LOSS] 손절선 도달 (${pnl.toFixed(2)}%) -> 강제 청산`, "EXIT");
+            await executeAutonomousSell(quote, false);
+            return;
+          }
+
+          // 4. 타임아웃(10분 경과): 최소 수수료선(+3%)을 넘겼을 때만 정리, 아니면 반등 대기
+          if (elapsed >= 600) {
+            if (pnl >= MIN_PROFIT_TO_EXIT) {
+              clearInterval(monitorTimer);
+              addLog(`[TIME EXIT] 10분 경과 및 수수료 보전 완료 (${pnl.toFixed(2)}%) -> 청산`, "EXIT");
+              await executeAutonomousSell(quote, true);
+            } else if (elapsed >= 1200) { // 20분 초과 시에는 자금 회수를 위해 정리
+              clearInterval(monitorTimer);
+              addLog(`[MAX TIME] 20분 장기 횡보 -> 자금 회수 청산 (${pnl.toFixed(2)}%)`, "WARN");
+              await executeAutonomousSell(quote, pnl >= 0);
+            }
           }
         } catch (err) {}
       }, 3000);
