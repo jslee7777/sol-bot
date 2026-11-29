@@ -19,7 +19,7 @@
 <body class="p-4 md:p-6 text-xs md:text-sm">
 
   <div class="max-w-6xl mx-auto space-y-4">
-    <!-- 헤더 -->
+    <!-- 1. 헤더 -->
     <div class="terminal-card p-4 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xl font-mono">🤖</div>
@@ -50,11 +50,11 @@
       </div>
     </div>
 
-    <!-- 지갑 연동 -->
+    <!-- 2. 지갑 연동 (PublicNode 고정) -->
     <div class="terminal-card p-4 border-amber-500/20">
       <div class="flex justify-between items-center mb-2">
         <span class="font-bold text-amber-400 text-xs">🔐 전용 트레이딩 지갑 연동 (브라우저 메모리 안전 보관)</span>
-        <span class="text-[10px] text-slate-500">소액 서브 지갑(0.05~0.1 SOL) 전용</span>
+        <span class="text-[10px] text-slate-500">PublicNode 고속 RPC 연결 활성화됨</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <div class="md:col-span-2">
@@ -62,7 +62,7 @@
                  class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
         </div>
         <div>
-          <input type="text" id="custom-rpc" placeholder="RPC URL (기본: 메인넷 Beta)" 
+          <input type="text" id="custom-rpc" value="https://solana-rpc.publicnode.com" 
                  class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
         </div>
         <div class="flex gap-2">
@@ -73,7 +73,7 @@
       <div id="wallet-address" class="text-[11px] text-slate-500 mt-2 font-mono truncate">지갑 미연결</div>
     </div>
 
-    <!-- 6개 에이전트 관제 패널 -->
+    <!-- 3. 6개 에이전트 관제 패널 -->
     <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
       <div class="terminal-card p-3">
         <div class="flex justify-between items-center mb-1">
@@ -130,7 +130,7 @@
       </div>
     </div>
 
-    <!-- 제어 콘솔 -->
+    <!-- 4. 제어 콘솔 -->
     <div class="terminal-card p-4">
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div class="flex items-center gap-4">
@@ -172,20 +172,21 @@
       </div>
     </div>
 
-    <!-- 터미널 로그 -->
+    <!-- 5. 터미널 관제 로그 -->
     <div class="terminal-card p-4">
       <div class="flex justify-between items-center mb-2">
         <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
-        <span class="text-[10px] text-slate-500">Zero-Human Touch Pipeline</span>
+        <span class="text-[10px] text-slate-500">PublicNode RPC Engine</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. 비밀키를 입력하고 지갑 로드를 누르세요.</div>
+        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 RPC: PublicNode)</div>
+        <div class="text-slate-500">[SYSTEM] 비밀키를 입력하고 지갑 로드를 누르면 즉시 동기화됩니다.</div>
       </div>
     </div>
   </div>
 
   <script>
-    // --- [외부 라이브러리 없이 직접 동작하는 순수 Base58 디코더 내장] ---
+    // 순수 Base58 디코더 (외부 CDN 의존성 제거)
     const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
     const ALPHABET_MAP = {};
     for (let i = 0; i < ALPHABET.length; i++) ALPHABET_MAP[ALPHABET.charAt(i)] = i;
@@ -213,7 +214,6 @@
       return new Uint8Array(bytes.reverse());
     }
 
-    // Base64 to Uint8Array 변환기 (외부 Buffer 라이브러리 제거)
     function base64ToUint8Array(base64) {
       const binaryString = window.atob(base64);
       const len = binaryString.length;
@@ -224,6 +224,8 @@
       return bytes;
     }
 
+    // 기본 RPC를 PublicNode로 고정
+    const DEFAULT_RPC = "https://solana-rpc.publicnode.com";
     const SOL_MINT = "So11111111111111111111111111111111111111112";
     const RAYDIUM_AMM_ADDR = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
 
@@ -261,7 +263,7 @@
     async function initWallet() {
       const inputEl = document.getElementById('private-key-input');
       const keyStr = inputEl.value.replace(/\s+/g, '');
-      const customRpc = document.getElementById('custom-rpc').value.trim() || "https://api.mainnet-beta.solana.com";
+      const customRpc = document.getElementById('custom-rpc').value.trim() || DEFAULT_RPC;
 
       if (!keyStr) {
         alert("Phantom 지갑의 Base58 개인키를 입력해 주세요.");
@@ -270,15 +272,14 @@
 
       const solana = window.solanaWeb3;
       if (!solana || !solana.Keypair) {
-        alert("솔라나 핵심 모듈을 불러오는 중입니다. 잠시 후(3~5초 뒤) 다시 시도해 주세요.");
-        addLog("solanaWeb3 모듈 로드 대기 중", "WARN");
+        alert("솔라나 모듈을 불러오는 중입니다. 3초 후 다시 시도해 주세요.");
         return;
       }
 
       try {
         const decoded = decodeBase58(keyStr);
         if (decoded.length !== 64) {
-          throw new Error(`비밀키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트).\n12개 단어(시드 문구)가 아닌 개별 비공개 키인지 확인하세요.`);
+          throw new Error(`비밀키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트).\n12개 단어가 아닌 '비공개 키'인지 확인하세요.`);
         }
 
         connection = new solana.Connection(customRpc, "confirmed");
@@ -372,7 +373,7 @@
 
         const isSafe = await runRugCheck(tokenMint);
         if (!isSafe) {
-          addLog(`[RUG CHECK] 위험 요소 감지 -> 건너뜀`, "WARN");
+          addLog(`[RUG CHECK] 위험 점수 초과 -> 진입 제외`, "WARN");
           return;
         }
 
