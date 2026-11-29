@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grok Bot Terminal · Fully Autonomous V1.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 안정적인 단일 글로벌 CDN 스크립트 로드 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/solana-web3.js/1.87.6/index.iife.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/buffer@6.0.3/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bs58@5.0.0/dist/index.min.js"></script>
+
+  <style>
+    body { background-color: #0b0e14; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; color: #cbd5e1; }
+    .terminal-card { background: #131822; border: 1px solid #1e293b; border-radius: 8px; }
+    .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+    .pulse-dot { animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+  </style>
+</head>
+<body class="p-4 md:p-6 text-xs md:text-sm">
+
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- 헤더 -->
+    <div class="terminal-card p-4 flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xl font-mono">🤖</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base text-white">Grok Bot Terminal</span>
+            <span class="bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-2 py-0.5 rounded text-[11px]">AUTONOMOUS · TP/SL ENGINE</span>
+          </div>
+          <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+            <span id="scanner-indicator" class="inline-block w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="scanner-status-text">ENGINE STANDBY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-6">
+        <div>
+          <div class="text-[11px] text-slate-400">지갑 SOL 잔고</div>
+          <div id="sol-balance" class="text-xl font-bold font-mono text-emerald-400">0.0000 SOL</div>
+        </div>
+        <div class="border-l border-slate-800 pl-4">
+          <div class="text-[11px] text-slate-400">자동 매매 전적</div>
+          <div class="font-mono text-xs text-slate-300">
+            <span id="win-count" class="text-emerald-400 font-bold">0</span> 익절 / 
+            <span id="loss-count" class="text-rose-400 font-bold">0</span> 손절
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 지갑 연동 -->
+    <div class="terminal-card p-4 border-amber-500/20">
+      <div class="flex justify-between items-center mb-2">
+        <span class="font-bold text-amber-400 text-xs">🔐 전용 트레이딩 지갑 연동 (브라우저 메모리 안전 보관)</span>
+        <span class="text-[10px] text-slate-500">소액 서브 지갑(0.05~0.1 SOL) 전용</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div class="md:col-span-2">
+          <input type="password" id="private-key-input" placeholder="Phantom 지갑의 Base58 개인키를 입력하세요" 
+                 class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
+        </div>
+        <div>
+          <input type="text" id="custom-rpc" placeholder="RPC URL (기본: 메인넷 Beta)" 
+                 class="w-full bg-black/40 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono">
+        </div>
+        <div class="flex gap-2">
+          <button onclick="initWallet()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-1.5 rounded text-xs transition">지갑 로드</button>
+          <button onclick="refreshBalance()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-1.5 px-3 rounded text-xs border border-slate-700">잔고 조회</button>
+        </div>
+      </div>
+      <div id="wallet-address" class="text-[11px] text-slate-500 mt-2 font-mono truncate">지갑 미연결</div>
+    </div>
+
+    <!-- 6개 에이전트 관제 패널 -->
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div class="terminal-card p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-slate-400 font-bold">1. SCANNER</span>
+          <span id="badge-scan" class="badge bg-slate-800 text-slate-400">IDLE</span>
+        </div>
+        <div class="text-xs font-semibold text-slate-200 truncate" id="scan-target">감시 대기</div>
+        <div class="text-[10px] text-slate-500 mt-1">Raydium 신규 풀 감시</div>
+      </div>
+
+      <div class="terminal-card p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-slate-400 font-bold">2. RUG CHECK</span>
+          <span id="badge-rug" class="badge bg-slate-800 text-slate-400">IDLE</span>
+        </div>
+        <div class="text-xs font-semibold text-slate-200 truncate" id="rug-status">위험 점수 필터</div>
+        <div class="text-[10px] text-slate-500 mt-1">허니팟 & LP 잠금 검사</div>
+      </div>
+
+      <div class="terminal-card p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-slate-400 font-bold">3. SIZER</span>
+          <span class="badge bg-purple-500/20 text-purple-300">LOCKED</span>
+        </div>
+        <div class="text-xs font-semibold text-slate-200" id="size-amount">0.02 SOL</div>
+        <div class="text-[10px] text-slate-500 mt-1">1회 고정 투입 한도</div>
+      </div>
+
+      <div class="terminal-card p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-slate-400 font-bold">4. EXECUTOR</span>
+          <span id="badge-exec" class="badge bg-slate-800 text-slate-400">READY</span>
+        </div>
+        <div class="text-xs font-semibold text-slate-200" id="exec-status">대기 중</div>
+        <div class="text-[10px] text-slate-500 mt-1">Jupiter V6 Swap Engine</div>
+      </div>
+
+      <div class="terminal-card p-3 border-cyan-500/30">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-cyan-400 font-bold">5. TP/SL TRACKER</span>
+          <span id="badge-track" class="badge bg-cyan-500/20 text-cyan-300">NO POS</span>
+        </div>
+        <div class="text-xs font-semibold text-cyan-400 font-mono" id="current-pnl">+0.00%</div>
+        <div class="text-[10px] text-slate-500 mt-1">익절 +20% / 손절 -10%</div>
+      </div>
+
+      <div class="terminal-card p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-[10px] text-slate-400 font-bold">6. LOGGER</span>
+          <span class="badge bg-blue-500/20 text-blue-300">AUTO</span>
+        </div>
+        <div class="text-xs font-semibold text-slate-200" id="log-count">0 Lines</div>
+        <div class="text-[10px] text-slate-500 mt-1">매매 사유 실시간 보관</div>
+      </div>
+    </div>
+
+    <!-- 제어 콘솔 -->
+    <div class="terminal-card p-4">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-4">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">1회 진입금액 (SOL)</label>
+            <input type="number" id="trade-sol-amount" value="0.02" step="0.01" 
+                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 font-mono w-24">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">목표 익절 (%)</label>
+            <input type="number" id="target-tp" value="20" 
+                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-emerald-400 font-mono w-20">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">손절선 (%)</label>
+            <input type="number" id="target-sl" value="10" 
+                   class="bg-black/40 border border-slate-700 rounded px-2.5 py-1 text-xs text-rose-400 font-mono w-20">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">슬리피지 캡</label>
+            <select id="slippage-select" class="bg-black/40 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+              <option value="150">1.5%</option>
+              <option value="200" selected>2.0%</option>
+              <option value="300">3.0%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="toggle-bot-btn" onclick="toggleAutonomousBot()" 
+                  class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition">
+            ▶ 전자동 매매 시작
+          </button>
+          <button onclick="simulateSingleCycle()" 
+                  class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 px-3 rounded text-xs border border-slate-700">
+            테스트 1회 실행
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 터미널 로그 -->
+    <div class="terminal-card p-4">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
+        <span class="text-[10px] text-slate-500">Zero-Human Touch Pipeline</span>
+      </div>
+      <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
+        <div class="text-slate-500">[SYSTEM] 시스템 초기화 완료.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 전역 객체 정규화 (브라우저 번들 호환성 보장)
+    const solana = window.solanaWeb3 || window.solana;
+    const BufferClass = window.buffer?.Buffer || window.Buffer;
+    const bs58Decoder = window.bs58?.default || window.bs58;
+
+    const SOL_MINT = "So11111111111111111111111111111111111111112";
+    const RAYDIUM_AMM_ADDR = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
+
+    let connection = null;
+    let keypair = null;
+    let isRunning = false;
+    let isTradingLocked = false;
+    let activePosition = null;
+    let monitorTimer = null;
+    let logLine = 0;
+    let wins = 0;
+    let losses = 0;
+
+    function addLog(msg, type = "INFO") {
+      logLine++;
+      document.getElementById('log-count').innerText = `${logLine} Lines`;
+      const terminal = document.getElementById('log-terminal');
+      const time = new Date().toTimeString().split(' ')[0];
+      const div = document.createElement('div');
+
+      let color = "text-slate-300";
+      if (type === "SUCCESS") color = "text-emerald-400 font-semibold";
+      if (type === "ERROR") color = "text-rose-400 font-semibold";
+      if (type === "WARN") color = "text-amber-400";
+      if (type === "CHECK") color = "text-cyan-400";
+      if (type === "EXIT") color = "text-purple-400 font-semibold";
+
+      div.className = color;
+      div.innerText = `[${time}] ${msg}`;
+      terminal.appendChild(div);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    // [1] 지갑 로드 및 초기화
+    async function initWallet() {
+      const inputEl = document.getElementById('private-key-input');
+      const keyStr = inputEl.value.replace(/\s+/g, '');
+      const customRpc = document.getElementById('custom-rpc').value.trim() || "https://api.mainnet-beta.solana.com";
+
+      if (!keyStr) {
+        alert("비밀키를 입력하세요.");
+        return;
+      }
+
+      // 라이브러리 가용성 정밀 확인
+      if (!solana || !solana.Keypair) {
+        alert("솔라나 Web3 라이브러리를 찾을 수 없습니다. 브라우저 확장프로그램(광고차단기)이 CDN을 차단했는지 확인하세요.");
+        addLog("solanaWeb3 바인딩 실패", "ERROR");
+        return;
+      }
+      if (!bs58Decoder || typeof bs58Decoder.decode !== 'function') {
+        alert("Base58 디코더 라이브러리를 찾을 수 없습니다.");
+        addLog("bs58 바인딩 실패", "ERROR");
+        return;
+      }
+
+      try {
+        connection = new solana.Connection(customRpc, "confirmed");
+        const decoded = bs58Decoder.decode(keyStr);
+
+        if (decoded.length !== 64) {
+          throw new Error(`키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트). 단어(시드 구문)가 아닌 Base58 비공개키인지 확인하세요.`);
+        }
+
+        keypair = solana.Keypair.fromSecretKey(decoded);
+        const pubkey = keypair.publicKey.toString();
+
+        document.getElementById('wallet-address').innerText = `연결 완료: ${pubkey}`;
+        addLog(`지갑 연동 성공: ${pubkey.slice(0, 6)}...${pubkey.slice(-4)}`, "SUCCESS");
+        await refreshBalance();
+      } catch (err) {
+        alert(`지갑 로드 오류: ${err.message}`);
+        addLog(`지갑 로드 오류: ${err.message}`, "ERROR");
+      }
+    }
+
+    async function refreshBalance() {
+      if (!keypair || !connection) return;
+      try {
+        const lamports = await connection.getBalance(keypair.publicKey);
+        const sol = lamports / solana.LAMPORTS_PER_SOL;
+        document.getElementById('sol-balance').innerText = `${sol.toFixed(4)} SOL`;
+        addLog(`잔고 동기화: ${sol.toFixed(4)} SOL`);
+      } catch (err) {
+        addLog(`잔고 조회 지연: ${err.message}`, "WARN");
+      }
+    }
+
+    // [2] 전자동 매매 시작/정지
+    function toggleAutonomousBot() {
+      if (!keypair) {
+        alert("먼저 지갑을 로드해 주세요.");
+        return;
+      }
+
+      isRunning = !isRunning;
+      const btn = document.getElementById('toggle-bot-btn');
+      const indicator = document.getElementById('scanner-indicator');
+      const statusText = document.getElementById('scanner-status-text');
+
+      if (isRunning) {
+        btn.innerText = "■ 자율 매매 일시정지";
+        btn.className = "bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 px-5 rounded text-xs transition";
+        indicator.className = "inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-dot";
+        statusText.innerText = "RUNNING · SCANNING RAYDIUM POOLS";
+        document.getElementById('badge-scan').innerText = "SCANNING";
+        document.getElementById('badge-scan').className = "badge bg-emerald-500/20 text-emerald-300";
+        addLog("[ENGINE] 전자동 신규 풀 스캐너 가동", "SUCCESS");
+        startPoolListener();
+      } else {
+        btn.innerText = "▶ 전자동 매매 시작";
+        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-5 rounded text-xs transition";
+        indicator.className = "inline-block w-2 h-2 rounded-full bg-slate-500";
+        statusText.innerText = "ENGINE STOPPED";
+        document.getElementById('badge-scan').innerText = "IDLE";
+        document.getElementById('badge-scan').className = "badge bg-slate-800 text-slate-400";
+        addLog("[ENGINE] 자율 매매 엔진 정지", "WARN");
+      }
+    }
+
+    // [3] 온체인 풀 리스너
+    function startPoolListener() {
+      if (!connection || !isRunning) return;
+      const ammPubkey = new solana.PublicKey(RAYDIUM_AMM_ADDR);
+
+      connection.onLogs(ammPubkey, async ({ logs, err, signature }) => {
+        if (!isRunning || err || isTradingLocked || activePosition) return;
+
+        if (logs.some(l => l.includes("initialize2"))) {
+          addLog(`[SCANNER] Raydium 신규 풀 감지: ${signature.slice(0, 8)}...`, "CHECK");
+          await evaluateAndTrade(signature);
+        }
+      }, 'confirmed');
+    }
+
+    async function evaluateAndTrade(signature) {
+      if (isTradingLocked || activePosition) return;
+      isTradingLocked = true;
+
+      try {
+        const parsedTx = await connection.getParsedTransaction(signature, { maxSupportedTransactionVersion: 0 });
+        if (!parsedTx || !parsedTx.meta) return;
+
+        const postBalances = parsedTx.meta.postTokenBalances || [];
+        const detected = postBalances.find(b => b.mint !== SOL_MINT);
+        if (!detected) return;
+
+        const tokenMint = detected.mint;
+        addLog(`[TARGET] 토큰 추출: ${tokenMint.slice(0, 6)}...`, "CHECK");
+
+        const isSafe = await runRugCheck(tokenMint);
+        if (!isSafe) {
+          addLog(`[RUG CHECK] 위험 요소 감지 -> 건너뜀`, "WARN");
+          return;
+        }
+
+        addLog(`[RUG CHECK] 검증 통과 -> 매수 진입`, "SUCCESS");
+        await executeAutonomousBuy(tokenMint);
+      } catch (err) {
+        addLog(`분석 에러: ${err.message}`, "ERROR");
+      } finally {
+        if (!activePosition) isTradingLocked = false;
+      }
+    }
+
+    async function runRugCheck(mint) {
+      try {
+        const res = await fetch(`https://api.rugcheck.xyz/v1/tokens/${mint}/report/summary`);
+        if (!res.ok) return false;
+        const data = await res.json();
+        return data.score !== undefined && data.score < 1500;
+      } catch {
+        return false;
+      }
+    }
+
+    // [4] Jupiter 매수 실행
+    async function executeAutonomousBuy(targetMint) {
+      const tradeSol = parseFloat(document.getElementById('trade-sol-amount').value) || 0.02;
+      const slippageBps = parseInt(document.getElementById('slippage-select').value) || 200;
+      const lamports = Math.floor(tradeSol * solana.LAMPORTS_PER_SOL);
+
+      try {
+        const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${SOL_MINT}&outputMint=${targetMint}&amount=${lamports}&slippageBps=${slippageBps}`;
+        const quoteRes = await fetch(quoteUrl).then(r => r.json());
+        if (!quoteRes || quoteRes.error) throw new Error(quoteRes?.error || "스왑 경로 없음");
+
+        const swapRes = await fetch('https://quote-api.jup.ag/v6/swap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quoteResponse: quoteRes,
+            userPublicKey: keypair.publicKey.toString(),
+            wrapAndUnwrapSol: true,
+            dynamicComputeUnitLimit: true,
+            prioritizationFeeLamports: 50000
+          })
+        }).then(r => r.json());
+
+        const txBuf = BufferClass ? BufferClass.from(swapRes.swapTransaction, 'base64') : Uint8Array.from(atob(swapRes.swapTransaction), c => c.charCodeAt(0));
+        const transaction = solana.VersionedTransaction.deserialize(txBuf);
+        transaction.sign([keypair]);
+
+        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
+        addLog(`[BUY FILLED] 체결: TX ${txid.slice(0, 10)}...`, "SUCCESS");
+
+        activePosition = {
+          mint: targetMint,
+          amount: quoteRes.outAmount,
+          solCost: tradeSol,
+          startTime: Date.now()
+        };
+
+        startPositionTracker();
+        await refreshBalance();
+      } catch (err) {
+        addLog(`매수 실패: ${err.message}`, "ERROR");
+        isTradingLocked = false;
+      }
+    }
+
+    // [5] 실시간 손익 감시 및 청산
+    function startPositionTracker() {
+      if (!activePosition) return;
+      const tpTarget = parseFloat(document.getElementById('target-tp').value) || 20;
+      const slTarget = -(parseFloat(document.getElementById('target-sl').value) || 10);
+
+      monitorTimer = setInterval(async () => {
+        if (!activePosition) {
+          clearInterval(monitorTimer);
+          return;
+        }
+
+        try {
+          const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${activePosition.mint}&outputMint=${SOL_MINT}&amount=${activePosition.amount}&slippageBps=300`;
+          const quote = await fetch(quoteUrl).then(r => r.json());
+          if (!quote || quote.error) return;
+
+          const currentSolVal = quote.outAmount / solana.LAMPORTS_PER_SOL;
+          const pnl = ((currentSolVal - activePosition.solCost) / activePosition.solCost) * 100;
+
+          const pnlDisplay = document.getElementById('current-pnl');
+          pnlDisplay.innerText = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}%`;
+          pnlDisplay.className = `text-xs font-semibold font-mono ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+          const elapsed = (Date.now() - activePosition.startTime) / 1000;
+          if (pnl >= tpTarget || pnl <= slTarget || elapsed >= 600) {
+            clearInterval(monitorTimer);
+            addLog(`[AUTO EXIT] PnL ${pnl.toFixed(2)}% -> 시장가 청산`, "EXIT");
+            await executeAutonomousSell(quote, pnl >= 0);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }, 3000);
+    }
+
+    async function executeAutonomousSell(quoteRes, isWin) {
+      try {
+        const swapRes = await fetch('https://quote-api.jup.ag/v6/swap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quoteResponse: quoteRes,
+            userPublicKey: keypair.publicKey.toString(),
+            wrapAndUnwrapSol: true,
+            dynamicComputeUnitLimit: true,
+            prioritizationFeeLamports: 100000
+          })
+        }).then(r => r.json());
+
+        const txBuf = BufferClass ? BufferClass.from(swapRes.swapTransaction, 'base64') : Uint8Array.from(atob(swapRes.swapTransaction), c => c.charCodeAt(0));
+        const transaction = solana.VersionedTransaction.deserialize(txBuf);
+        transaction.sign([keypair]);
+
+        const txid = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: true });
+        addLog(`[EXIT COMPLETE] 청산 완료: TX ${txid.slice(0, 10)}...`, "SUCCESS");
+
+        if (isWin) wins++; else losses++;
+        document.getElementById('win-count').innerText = wins;
+        document.getElementById('loss-count').innerText = losses;
+      } catch (err) {
+        addLog(`청산 실패: ${err.message}`, "ERROR");
+      } finally {
+        activePosition = null;
+        isTradingLocked = false;
+        document.getElementById('current-pnl').innerText = "+0.00%";
+        await refreshBalance();
+      }
+    }
+
+    function simulateSingleCycle() {
+      if (!keypair) {
+        alert("지갑을 먼저 로드하세요.");
+        return;
+      }
+      addLog("[TEST] 단일 테스트 사이클 트리거 (BONK)", "WARN");
+      executeAutonomousBuy("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    }
+  </script>
+</body>
+</html>
