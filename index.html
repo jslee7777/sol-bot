@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grok Bot Terminal · Fully Autonomous V1.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 검증된 단일 공식 솔라나 Web3 번들 -->
   <script src="https://unpkg.com/@solana/web3.js@1.87.6/lib/index.iife.min.js"></script>
 
   <style>
@@ -50,11 +49,11 @@
       </div>
     </div>
 
-    <!-- 2. 지갑 연동 (PublicNode 고정) -->
+    <!-- 2. 지갑 연동 -->
     <div class="terminal-card p-4 border-amber-500/20">
       <div class="flex justify-between items-center mb-2">
         <span class="font-bold text-amber-400 text-xs">🔐 전용 트레이딩 지갑 연동 (브라우저 메모리 안전 보관)</span>
-        <span class="text-[10px] text-slate-500">PublicNode 고속 RPC 연결 활성화됨</span>
+        <span class="text-[10px] text-slate-500">PublicNode 고속 RPC 연결</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <div class="md:col-span-2">
@@ -176,17 +175,16 @@
     <div class="terminal-card p-4">
       <div class="flex justify-between items-center mb-2">
         <span class="text-xs font-bold text-slate-300 font-mono">$ tail -f autonomous_execution.log</span>
-        <span class="text-[10px] text-slate-500">PublicNode RPC Engine</span>
+        <span class="text-[10px] text-slate-500">Dual Routing Engine</span>
       </div>
       <div id="log-terminal" class="bg-black/80 rounded p-3 font-mono text-[11px] h-56 overflow-y-auto space-y-1 border border-slate-800">
-        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료. (기본 RPC: PublicNode)</div>
-        <div class="text-slate-500">[SYSTEM] 비밀키를 입력하고 지갑 로드를 누르면 즉시 동기화됩니다.</div>
+        <div class="text-slate-500">[SYSTEM] 시스템 로드 완료.</div>
       </div>
     </div>
   </div>
 
   <script>
-    // 순수 Base58 디코더 (외부 CDN 의존성 제거)
+    // 순수 Base58 디코더
     const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
     const ALPHABET_MAP = {};
     for (let i = 0; i < ALPHABET.length; i++) ALPHABET_MAP[ALPHABET.charAt(i)] = i;
@@ -196,7 +194,7 @@
       const bytes = [0];
       for (let i = 0; i < string.length; i++) {
         const c = string.charAt(i);
-        if (!(c in ALPHABET_MAP)) throw new Error(`유효하지 않은 문자 발견: ${c}`);
+        if (!(c in ALPHABET_MAP)) throw new Error(`유효하지 않은 문자: ${c}`);
         for (let j = 0; j < bytes.length; j++) bytes[j] *= 58;
         bytes[0] += ALPHABET_MAP[c];
         let carry = 0;
@@ -224,7 +222,59 @@
       return bytes;
     }
 
-    // 기본 RPC를 PublicNode로 고정
+    // CORS 차단 방지용 다중 Quote 엔드포인트 래퍼
+    async function fetchJupiterQuote(inputMint, outputMint, amount, slippageBps) {
+      const endpoints = [
+        `https://public.jupiterapi.com/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=${slippageBps}`,
+        `https://quote-api.jup.ag/v6/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=${slippageBps}`,
+        `https://corsproxy.io/?` + encodeURIComponent(`https://quote-api.jup.ag/v6/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=${slippageBps}`)
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && !data.error) return data;
+          }
+        } catch (e) {
+          // 다음 엔드포인트로 자동 폴백
+        }
+      }
+      throw new Error("Jupiter 모든 라우팅 엔드포인트 응답 없음");
+    }
+
+    async function buildJupiterSwap(quoteResponse, userPubkey) {
+      const endpoints = [
+        "https://public.jupiterapi.com/swap",
+        "https://quote-api.jup.ag/v6/swap",
+        "https://corsproxy.io/?" + encodeURIComponent("https://quote-api.jup.ag/v6/swap")
+      ];
+
+      const payload = JSON.stringify({
+        quoteResponse: quoteResponse,
+        userPublicKey: userPubkey,
+        wrapAndUnwrapSol: true,
+        dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: 50000
+      });
+
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.swapTransaction) return data;
+          }
+        } catch (e) {}
+      }
+      throw new Error("Swap 트랜잭션 빌드 실패");
+    }
+
     const DEFAULT_RPC = "https://solana-rpc.publicnode.com";
     const SOL_MINT = "So11111111111111111111111111111111111111112";
     const RAYDIUM_AMM_ADDR = "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8";
@@ -259,27 +309,27 @@
       terminal.scrollTop = terminal.scrollHeight;
     }
 
-    // [1] 지갑 로드 및 초기화
+    // [1] 지갑 로드
     async function initWallet() {
       const inputEl = document.getElementById('private-key-input');
       const keyStr = inputEl.value.replace(/\s+/g, '');
       const customRpc = document.getElementById('custom-rpc').value.trim() || DEFAULT_RPC;
 
       if (!keyStr) {
-        alert("Phantom 지갑의 Base58 개인키를 입력해 주세요.");
+        alert("비밀키를 입력하세요.");
         return;
       }
 
       const solana = window.solanaWeb3;
       if (!solana || !solana.Keypair) {
-        alert("솔라나 모듈을 불러오는 중입니다. 3초 후 다시 시도해 주세요.");
+        alert("솔라나 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.");
         return;
       }
 
       try {
         const decoded = decodeBase58(keyStr);
         if (decoded.length !== 64) {
-          throw new Error(`비밀키 바이트 길이가 올바르지 않습니다 (현재 ${decoded.length}바이트, 필요: 64바이트).\n12개 단어가 아닌 '비공개 키'인지 확인하세요.`);
+          throw new Error(`비밀키 바이트 길이 오류 (현재: ${decoded.length}바이트, 필요: 64바이트)`);
         }
 
         connection = new solana.Connection(customRpc, "confirmed");
@@ -308,7 +358,7 @@
       }
     }
 
-    // [2] 전자동 매매 시작/정지
+    // [2] 전자동 매매 토글
     function toggleAutonomousBot() {
       if (!keypair) {
         alert("먼저 지갑을 로드해 주세요.");
@@ -340,7 +390,7 @@
       }
     }
 
-    // [3] 온체인 풀 리스너
+    // [3] 온체인 감시
     function startPoolListener() {
       if (!connection || !isRunning) return;
       const solana = window.solanaWeb3;
@@ -404,23 +454,14 @@
       const slippageBps = parseInt(document.getElementById('slippage-select').value) || 200;
       const lamports = Math.floor(tradeSol * solana.LAMPORTS_PER_SOL);
 
+      document.getElementById('badge-exec').innerText = "ROUTING";
+      addLog(`[EXECUTOR] Jupiter Quote 계산 중...`, "CHECK");
+
       try {
-        const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${SOL_MINT}&outputMint=${targetMint}&amount=${lamports}&slippageBps=${slippageBps}`;
-        const quoteRes = await fetch(quoteUrl).then(r => r.json());
-        if (!quoteRes || quoteRes.error) throw new Error(quoteRes?.error || "스왑 경로 없음");
+        const quoteRes = await fetchJupiterQuote(SOL_MINT, targetMint, lamports, slippageBps);
+        addLog(`[EXECUTOR] 최적 경로 확보! outAmount: ${quoteRes.outAmount}`, "SUCCESS");
 
-        const swapRes = await fetch('https://quote-api.jup.ag/v6/swap', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            quoteResponse: quoteRes,
-            userPublicKey: keypair.publicKey.toString(),
-            wrapAndUnwrapSol: true,
-            dynamicComputeUnitLimit: true,
-            prioritizationFeeLamports: 50000
-          })
-        }).then(r => r.json());
-
+        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString());
         const txBytes = base64ToUint8Array(swapRes.swapTransaction);
         const transaction = solana.VersionedTransaction.deserialize(txBytes);
         transaction.sign([keypair]);
@@ -435,9 +476,11 @@
           startTime: Date.now()
         };
 
+        document.getElementById('badge-exec').innerText = "HOLDING";
         startPositionTracker();
         await refreshBalance();
       } catch (err) {
+        document.getElementById('badge-exec').innerText = "FAILED";
         addLog(`매수 실패: ${err.message}`, "ERROR");
         isTradingLocked = false;
       }
@@ -450,6 +493,8 @@
       const tpTarget = parseFloat(document.getElementById('target-tp').value) || 20;
       const slTarget = -(parseFloat(document.getElementById('target-sl').value) || 10);
 
+      document.getElementById('badge-track').innerText = "MONITORING";
+
       monitorTimer = setInterval(async () => {
         if (!activePosition) {
           clearInterval(monitorTimer);
@@ -457,8 +502,7 @@
         }
 
         try {
-          const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${activePosition.mint}&outputMint=${SOL_MINT}&amount=${activePosition.amount}&slippageBps=300`;
-          const quote = await fetch(quoteUrl).then(r => r.json());
+          const quote = await fetchJupiterQuote(activePosition.mint, SOL_MINT, activePosition.amount, 300);
           if (!quote || quote.error) return;
 
           const currentSolVal = quote.outAmount / solana.LAMPORTS_PER_SOL;
@@ -474,27 +518,15 @@
             addLog(`[AUTO EXIT] PnL ${pnl.toFixed(2)}% -> 시장가 청산`, "EXIT");
             await executeAutonomousSell(quote, pnl >= 0);
           }
-        } catch (err) {
-          console.error(err);
-        }
+        } catch (err) {}
       }, 3000);
     }
 
     async function executeAutonomousSell(quoteRes, isWin) {
       const solana = window.solanaWeb3;
+      document.getElementById('badge-exec').innerText = "SELLING";
       try {
-        const swapRes = await fetch('https://quote-api.jup.ag/v6/swap', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            quoteResponse: quoteRes,
-            userPublicKey: keypair.publicKey.toString(),
-            wrapAndUnwrapSol: true,
-            dynamicComputeUnitLimit: true,
-            prioritizationFeeLamports: 100000
-          })
-        }).then(r => r.json());
-
+        const swapRes = await buildJupiterSwap(quoteRes, keypair.publicKey.toString());
         const txBytes = base64ToUint8Array(swapRes.swapTransaction);
         const transaction = solana.VersionedTransaction.deserialize(txBytes);
         transaction.sign([keypair]);
@@ -511,6 +543,8 @@
         activePosition = null;
         isTradingLocked = false;
         document.getElementById('current-pnl').innerText = "+0.00%";
+        document.getElementById('badge-track').innerText = "NO POS";
+        document.getElementById('badge-exec').innerText = "READY";
         await refreshBalance();
       }
     }
